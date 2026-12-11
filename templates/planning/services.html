@@ -15,8 +15,8 @@
       <td class="n">{{ placees|duree }}
         {% if placees < dues %} <span class="pastille alerte">à compléter</span>{% elif placees > dues %} <span class="pastille danger">trop</span>{% else %} <span class="pastille ok">complet</span>{% endif %}</td>
       <td class="n">{% if peut_gerer %}
-        <a class="btn petit" href="{% url 'service_modifier' etab.code c.pk %}">Modifier</a>
-        <form method="post" action="{% url 'service_supprimer' etab.code c.pk %}" style="display:inline" onsubmit="return confirm('Supprimer ce service et ses séances de l\'emploi du temps ?')">{% csrf_token %}<button class="btn petit danger" type="submit">Supprimer</button></form>
+        <a class="btn petit" href="{% url 'service_modifier' etab.code c.pk %}">✎ Modifier</a>
+        <form method="post" action="{% url 'service_supprimer' etab.code c.pk %}" style="display:inline" onsubmit="return confirm('Supprimer ce service et ses séances de l\'emploi du temps ?')">{% csrf_token %}<button class="btn petit danger" type="submit">🗑 Supprimer</button></form>
       {% endif %}</td></tr>
   {% endwith %}{% empty %}<tr><td colspan="6" class="vide">Aucun service.</td></tr>{% endfor %}
   </tbody>

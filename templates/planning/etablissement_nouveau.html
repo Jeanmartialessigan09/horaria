@@ -1,0 +1,86 @@
+{% extends "base.html" %}{% load static %}
+{% block titre %}Nouvel établissement{% endblock %}
+{% block h1 %}Nouvel établissement{% endblock %}
+{% block contenu %}
+<form method="post" class="creation" id="creation" novalidate>{% csrf_token %}
+  {% if form.errors %}<div class="encadre-erreurs" role="alert"><b>À corriger :</b>{% for champ in form %}{% for e in champ.errors %}<p>{{ champ.label }} : {{ e }}</p>{% endfor %}{% endfor %}{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+
+  <section class="carte etape">
+    <h2><span class="numero">1</span> Quel type d'établissement ?</h2>
+    <p class="discret">Horaria propose ensuite les classes, les matières et les horaires qui vont avec. Tout reste modifiable.</p>
+    <div class="types">
+      {% for t in types %}
+      <label class="type-carte">
+        <input type="radio" name="type" value="{{ t.code }}" {% if t.code == type_choisi %}checked{% endif %}>
+        <span><b>{{ t.libelle }}</b><small>{{ t.description }}</small></span>
+      </label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="carte etape">
+    <h2><span class="numero">2</span> Son nom et ses horaires</h2>
+    <div class="ligne-champs">
+      <div class="champ" style="grid-column:span 2"><label for="id_nom">Nom</label>{{ form.nom }}</div>
+      <div class="champ"><label for="id_ville">Ville ou quartier</label>{{ form.ville }}</div>
+    </div>
+    <div class="ligne-champs">
+      <div class="champ"><label for="id_heure_debut">Début des cours</label>{{ form.heure_debut }}</div>
+      <div class="champ"><label for="id_heure_fin">Fin des cours</label>{{ form.heure_fin }}</div>
+      <div class="champ"><label for="id_code">Code court <span class="discret">(facultatif)</span></label>{{ form.code }}</div>
+    </div>
+    <label class="case">{{ form.samedi }} Cours le samedi</label>
+  </section>
+
+  <section class="carte etape">
+    <h2><span class="numero">3</span> Les classes à créer</h2>
+    {% for t in types %}
+    <div class="selon-type" data-type="{{ t.code }}">
+      {% if t.niveaux %}
+      <fieldset><legend>Niveaux</legend><div class="cases">
+        {% for n, c in t.niveaux %}<label class="case"><input type="checkbox" name="{{ t.code }}-niveaux" value="{{ n }}" {% if c %}checked{% endif %}> {{ n }}</label>{% endfor %}
+      </div></fieldset>
+      {% endif %}
+      {% if t.filieres %}
+      <fieldset><legend>{{ t.modele.titre_filieres }}</legend><div class="cases">
+        {% for code, lib, c in t.filieres %}<label class="case"><input type="checkbox" name="{{ t.code }}-filieres" value="{{ code }}" {% if c %}checked{% endif %}> {{ lib }}</label>{% endfor %}
+      </div></fieldset>
+      {% endif %}
+      {% if not t.niveaux %}<p class="discret">Pas de modèle pour ce type : écrivez vos classes ci-dessous.</p>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="ligne-champs">
+      <div class="champ" id="champ-groupes"><label for="id_groupes">{{ form.groupes.label }}</label>{{ form.groupes }}<div class="aide">{{ form.groupes.help_text }}</div></div>
+      <div class="champ" id="champ-filieres"><label for="id_autres_filieres">{{ form.autres_filieres.label }}</label>{{ form.autres_filieres }}<div class="aide">{{ form.autres_filieres.help_text }}</div></div>
+    </div>
+    <div class="champ"><label for="id_autres_classes">{{ form.autres_classes.label }}</label>{{ form.autres_classes }}<div class="aide">{{ form.autres_classes.help_text }}</div></div>
+    <div class="apercu" aria-live="polite"><b id="nb-classes">—</b> <span id="liste-classes" class="discret"></span></div>
+  </section>
+
+  <section class="carte etape">
+    <h2><span class="numero">4</span> Les matières</h2>
+    {% for t in types %}
+    <div class="selon-type" data-type="{{ t.code }}">
+      {% if t.matieres %}<div class="cases">
+        {% for x, c in t.matieres %}<label class="case"><input type="checkbox" name="{{ t.code }}-matieres" value="{{ x }}" {% if c %}checked{% endif %}> {{ x }}</label>{% endfor %}
+      </div>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="champ" style="margin-top:12px"><label for="id_autres_matieres">{{ form.autres_matieres.label }}</label>{{ form.autres_matieres }}<div class="aide">{{ form.autres_matieres.help_text }}</div></div>
+  </section>
+
+  <section class="carte etape">
+    <h2><span class="numero">5</span> Les salles</h2>
+    <div class="ligne-champs"><div class="champ"><label for="id_nb_salles">{{ form.nb_salles.label }}</label>{{ form.nb_salles }}<div class="aide">Nommées Salle 1, Salle 2… (renommables ensuite).</div></div></div>
+  </section>
+
+  <div class="actions barre-creation">
+    <button class="btn principal grand" type="submit">Créer l'établissement</button>
+    <a class="btn" href="{% url 'accueil' %}">Annuler</a>
+    <span class="discret" id="resume"></span>
+  </div>
+</form>
+{{ reglages_js|json_script:"reglages-types" }}
+{{ abreges|json_script:"abreges" }}
+<script src="{% static 'horaria/creation.js' %}"></script>
+{% endblock %}

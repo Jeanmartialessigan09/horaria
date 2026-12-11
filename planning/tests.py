@@ -332,3 +332,164 @@ class DemonstrationVide(__import__("django.test", fromlist=["TestCase"]).TestCas
         for s in Seance.objects.select_related("charge"):  # aucune séance ne chevauche une autre du même enseignant
             self.assertEqual(services.conflits(s.charge, s.jour, s.debut, s.fin, s.salle, exclure=s.pk), [])
         self.assertGreater(Pointage.objects.count(), 100)
+
+
+class Suggestions(BaseTest):
+    """Propositions pendant la frappe : premières lettres, sans tenir compte des accents ni des majuscules."""
+
+    def titres(self, q):
+        return [r["titre"] for r in self.client.get(reverse("suggestions"), {"q": q}).json()["resultats"]]
+
+    def test_premieres_lettres_sans_accents(self):
+        self.connecter(self.inspecteur)
+        self.assertIn("KOUAMÉ Éric", self.titres("kou"))
+        self.assertIn("KOUAMÉ Éric", self.titres("eri"))  # « Éric » trouvé avec « eri »
+        self.assertIn("KONÉ Mariam", self.titres("ko"))
+        self.assertNotIn("KONÉ Mariam", self.titres("kou"))
+
+    def test_classes_proposees(self):
+        self.connecter(self.inspecteur)
+        rep = self.client.get(reverse("suggestions"), {"q": "tle"}).json()["resultats"]
+        self.assertEqual([(r["type"], r["titre"]) for r in rep], [("Classe", "Tle C")])
+        self.assertEqual(rep[0]["url"], reverse("classe_grille", args=[self.lycee.code, self.tle.pk]))
+
+    def test_seulement_les_etablissements_visibles(self):
+        from .models import Enseignant
+        seul_bts = Enseignant.objects.create(matricule="B-7", nom="KOUASSI", prenoms="Yao")
+        seul_bts.etablissements.add(self.bts)
+        self.connecter(self.direction)  # direction du lycée seulement
+        self.assertNotIn("KOUASSI Yao", self.titres("kou"))
+        self.assertNotIn("BTS 1", self.titres("bts"))
+
+    def test_reserve_au_suivi(self):
+        self.connecter(self.enseignant)
+        self.assertEqual(self.client.get(reverse("suggestions"), {"q": "ko"}).status_code, 403)
+
+    def test_vide(self):
+        self.connecter(self.inspecteur)
+        self.assertEqual(self.titres(""), [])
+
+
+class PlanningEnseignant(BaseTest):
+    def test_liste_de_tous_les_enseignants(self):
+        self.seance(self.c_tle_maths, 1, (8, 0), (10, 0))
+        self.connecter(self.inspecteur)
+        rep = self.client.get(reverse("enseignants_tous"))
+        self.assertContains(rep, "KOUAMÉ")
+        self.assertContains(rep, "KONÉ")
+        self.assertContains(rep, "Sa semaine")
+        rep = self.client.get(reverse("enseignants_tous"), {"q": "mari"})
+        self.assertContains(rep, "KONÉ")
+        self.assertNotContains(rep, "KOUAMÉ")
+
+    def test_liste_limitee_a_ses_etablissements(self):
+        self.connecter(self.direction_b)  # BTS : seul KOUAMÉ y travaille
+        rep = self.client.get(reverse("enseignants_tous"))
+        self.assertContains(rep, "KOUAMÉ")
+        self.assertNotContains(rep, "KONÉ")
+        self.connecter(self.enseignant)
+        self.assertEqual(self.client.get(reverse("enseignants_tous")).status_code, 403)
+
+    def test_semaine_complete_avec_resume(self):
+        self.seance(self.c_tle_maths, 1, (8, 0), (10, 0))
+        s = self.seance(self.c_bts, 2, (8, 0), (11, 0))
+        services.pointer(s, timezone.localdate() - timedelta(days=(timezone.localdate().isoweekday() - 2) % 7 or 7),
+                         Pointage.ABSENT, None, "Maladie")
+        self.connecter(self.inspecteur)
+        rep = self.client.get(reverse("enseignant_grille", args=[self.prof.pk]))
+        self.assertContains(rep, "Sa semaine")
+        self.assertContains(rep, "En ce moment")
+        self.assertEqual(dict(rep.context["par_etab"]), {"Lycée A": 120, "Institut B": 180})
+        self.assertContains(rep, "Maladie")
+
+    def test_heures_ailleurs_sans_nom_de_l_etablissement(self):
+        self.seance(self.c_bts, 2, (8, 0), (10, 0))
+        self.connecter(self.direction)  # ne suit pas l'institut B
+        rep = self.client.get(reverse("enseignant_grille", args=[self.prof.pk]))
+        self.assertEqual(dict(rep.context["par_etab"]), {"Autre établissement": 120})
+        self.assertNotContains(rep, "Institut B")
+
+    def test_situation_du_moment(self):
+        s = self.seance(self.c_tle_maths, 1, (8, 0), (10, 0))
+        moment = timezone.make_aware(datetime(2026, 12, 7, 9, 0))
+        st = services.situation(self.prof, moment, {self.lycee.pk})
+        self.assertEqual((st["actuelle"], st["actuelle_visible"]), (s, True))
+        st = services.situation(self.prof, moment, {self.bts.pk})
+        self.assertFalse(st["actuelle_visible"])
+
+
+class CreationRapide(BaseTest):
+    def creer(self, **donnees):
+        self.connecter(self.admin)
+        base = {"nom": "Nouvelle école", "type": "college", "ville": "Yopougon", "heure_debut": "07:00",
+                "heure_fin": "17:00", "nb_salles": "3", "groupes": "1"}
+        return self.client.post(reverse("etablissement_nouveau"), base | donnees)
+
+    def etab(self, nom="Nouvelle école"):
+        from .models import Etablissement
+        return Etablissement.objects.get(nom=nom)
+
+    def test_college_avec_plusieurs_classes_par_niveau(self):
+        rep = self.creer(**{"college-niveaux": ["6e", "5e", "4e", "3e"], "groupes": "2",
+                            "college-matieres": ["Français", "Mathématiques"]})
+        e = self.etab()
+        self.assertRedirects(rep, reverse("etablissement", args=[e.code]))
+        self.assertEqual(sorted(e.classes.values_list("nom", flat=True)),
+                         sorted(["6e 1", "6e 2", "5e 1", "5e 2", "4e 1", "4e 2", "3e 1", "3e 2"]))
+        self.assertEqual(list(e.matieres.values_list("nom", flat=True)), ["Français", "Mathématiques"])
+        self.assertEqual(e.salles.count(), 3)
+        self.assertEqual(e.code, "nouvelle-ecole")
+
+    def test_lycee_par_series(self):
+        self.creer(type="lycee", **{"lycee-niveaux": ["Seconde", "Terminale"], "lycee-filieres": ["A", "C"],
+                                    "autres_filieres": "E"})
+        noms = set(self.etab().classes.values_list("nom", flat=True))
+        self.assertEqual(noms, {"2nde A", "2nde C", "2nde E", "Tle A", "Tle C", "Tle E"})
+
+    def test_grande_ecole_par_filiere(self):
+        self.creer(type="superieur", nb_salles="3", **{"superieur-niveaux": ["1re année", "2e année"],
+                                                       "superieur-filieres": ["IDA", "FCGE"],
+                                                       "superieur-matieres": ["Algorithmique"]})
+        e = self.etab()
+        self.assertEqual(set(e.classes.values_list("nom", flat=True)), {"IDA 1", "IDA 2", "FCGE 1", "FCGE 2"})
+        self.assertEqual(list(e.salles.values_list("nom", flat=True)), ["Amphi A", "Salle 1", "Salle 2"])
+        self.assertFalse(e.classes.filter(nom__startswith="6e").exists())
+
+    def test_cases_d_un_autre_type_ignorees(self):
+        self.creer(type="superieur", **{"college-niveaux": ["6e"], "superieur-niveaux": ["Master 1"],
+                                        "superieur-filieres": ["IDA"], "superieur-niveaux_inconnu": ["X"]})
+        self.assertEqual(list(self.etab().classes.values_list("nom", flat=True)), ["IDA M1"])
+
+    def test_valeurs_inventees_refusees_et_classes_libres(self):
+        self.creer(**{"college-niveaux": ["6e", "Licence 9"], "college-matieres": ["Piratage"],
+                      "autres_classes": "Prépa concours, prépa CONCOURS", "autres_matieres": "Latin"})
+        e = self.etab()
+        self.assertEqual(sorted(e.classes.values_list("nom", flat=True)), ["6e", "Prépa concours"])
+        self.assertEqual(list(e.matieres.values_list("nom", flat=True)), ["Latin"])
+
+    def test_couleurs_variees(self):
+        self.creer(**{"college-matieres": ["Français", "Mathématiques", "Anglais"]})
+        self.assertEqual(len(set(self.etab().matieres.values_list("couleur", flat=True))), 3)
+
+    def test_code_unique_fabrique(self):
+        self.creer(nom="Lycée A")  # « lycee-a » est déjà pris
+        nouveau = self.lycee.__class__.objects.exclude(pk=self.lycee.pk).get(nom="Lycée A")
+        self.assertEqual(nouveau.code, "lycee-a-2")
+
+    def test_code_deja_pris_refuse(self):
+        rep = self.creer(code="lycee-a")
+        self.assertContains(rep, "Ce code est déjà pris")
+
+    def test_reserve_a_l_administrateur(self):
+        self.connecter(self.direction)
+        rep = self.client.post(reverse("etablissement_nouveau"), {"nom": "X", "type": "college",
+                                                                   "heure_debut": "07:00", "heure_fin": "17:00"})
+        self.assertEqual(rep.status_code, 302)
+        self.assertFalse(self.lycee.__class__.objects.filter(nom="X").exists())
+
+    def test_page_s_affiche(self):
+        self.connecter(self.admin)
+        rep = self.client.get(reverse("etablissement_nouveau"))
+        self.assertContains(rep, "Grande école, université ou BTS")
+        self.assertContains(rep, "IDA (informatique")
+        self.assertContains(rep, "CM2")

@@ -12,6 +12,32 @@ class EtablissementForm(forms.ModelForm):
         widgets = {"heure_debut": HEURE, "heure_fin": HEURE}
 
 
+class EtablissementRapideForm(forms.ModelForm):
+    """Création rapide : l'établissement, plus ce qu'il faut créer avec lui (classes, matières, salles)."""
+    code = forms.SlugField(label="Code court", max_length=40, required=False,
+                           help_text="Facultatif : laissez vide, il est fabriqué à partir du nom.")
+    groupes = forms.IntegerField(label="Classes par niveau", min_value=1, max_value=12, initial=1, required=False,
+                                 help_text="Ex. 3 → 6e 1, 6e 2, 6e 3.")
+    autres_filieres = forms.CharField(label="Autres séries ou filières", max_length=200, required=False,
+                                      help_text="Séparées par des virgules.")
+    autres_classes = forms.CharField(label="Autres classes", max_length=500, required=False,
+                                     help_text="Noms séparés par des virgules, ex. « Tle E, Prépa concours ».")
+    autres_matieres = forms.CharField(label="Autres matières", max_length=500, required=False,
+                                      help_text="Séparées par des virgules.")
+    nb_salles = forms.IntegerField(label="Nombre de salles", min_value=0, max_value=80, initial=6, required=False)
+
+    class Meta:
+        model = Etablissement
+        fields = ["nom", "type", "ville", "heure_debut", "heure_fin", "samedi"]
+        widgets = {"heure_debut": HEURE, "heure_fin": HEURE, "type": forms.RadioSelect}
+
+    def clean_code(self):
+        code = self.cleaned_data.get("code")
+        if code and Etablissement.objects.filter(code=code).exists():
+            raise forms.ValidationError("Ce code est déjà pris : laissez vide ou choisissez-en un autre.")
+        return code
+
+
 class ReglagesEtablissementForm(EtablissementForm):
     """Ce que la direction peut changer elle-même (pas le code, qui sert dans les adresses)."""
     class Meta(EtablissementForm.Meta):

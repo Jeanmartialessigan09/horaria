@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% load horaria %}
+{% block titre %}Enseignants{% endblock %}
+{% block h1 %}Enseignants{% endblock %}
+{% block contenu %}
+<p class="discret" style="margin-top:0">Tous les enseignants des établissements que vous suivez. Ouvrez « Sa semaine » pour voir son emploi du temps complet, dans tous ses établissements.</p>
+<form method="get" class="filtres" role="search">
+  <div class="recherche-champ" style="flex:1;min-width:240px">
+    <label for="q-ens">Chercher un enseignant</label>
+    <input id="q-ens" type="search" name="q" value="{{ q }}" placeholder="Tapez les premières lettres du nom, du prénom ou du matricule"
+           autocomplete="off" data-suggestions="{% url 'suggestions' %}" style="width:100%">
+  </div>
+  <button class="btn principal" type="submit">Chercher</button>
+  {% if q %}<a class="btn" href="{% url 'enseignants_tous' %}">Tout afficher</a>{% endif %}
+</form>
+<div class="carte tableau"><table>
+  <thead><tr><th>Enseignant</th><th>Établissements</th><th class="n">Heures / semaine</th><th>En ce moment</th><th></th></tr></thead>
+  <tbody>
+  {% for l in lignes %}{% with e=l.enseignant s=l.seance %}
+    <tr>
+      <td><a class="lien-fort" href="{% url 'enseignant_grille' e.pk %}">{{ e.nom }} {{ e.prenoms }}</a><br><span class="discret" style="font-size:.8rem">{{ e.matricule }}{% if e.telephone %} · {{ e.telephone }}{% endif %}</span></td>
+      <td>{% for x in l.etabs %}<span class="pastille">{{ x.nom }}</span> {% endfor %}{% if l.autres %}<span class="pastille info">+ {{ l.autres }} autre{{ l.autres|pluralize }}</span>{% endif %}</td>
+      <td class="n">{{ l.minutes|duree }}</td>
+      <td>{% if l.absent %}<span class="pastille danger">Absent aujourd'hui</span>
+          {% elif s and l.seance_visible %}<span class="pastille ok">En cours</span> <span class="discret" style="font-size:.85rem">{{ s.charge.classe }} · {{ s.charge.matiere }}</span>
+          {% elif s %}<span class="pastille info">Occupé ailleurs</span>
+          {% else %}<span class="pastille">Libre</span>{% endif %}</td>
+      <td class="n"><a class="btn petit principal" href="{% url 'enseignant_grille' e.pk %}">📅 Sa semaine</a></td>
+    </tr>
+  {% endwith %}{% empty %}<tr><td colspan="5" class="vide">{% if q %}Aucun enseignant ne commence par « {{ q }} ».{% else %}Aucun enseignant.{% endif %}</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

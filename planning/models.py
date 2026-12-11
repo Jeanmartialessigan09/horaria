@@ -20,7 +20,7 @@ def minutes(heure):
 
 class Etablissement(models.Model):
     TYPES = [("primaire", "École primaire"), ("college", "Collège"), ("lycee", "Lycée"),
-             ("technique", "Lycée technique ou professionnel"), ("superieur", "Grande école / BTS"),
+             ("technique", "Lycée technique ou professionnel"), ("superieur", "Grande école, université ou BTS"),
              ("autre", "Autre")]
     nom = models.CharField(max_length=120)
     code = models.SlugField("Code court", max_length=40, unique=True,

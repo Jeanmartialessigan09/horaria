@@ -18,7 +18,7 @@
 {% if peut_gerer and not futur and nb_pointes < lignes|length %}
 <form method="post" action="{% url 'appel_tout_fait' etab.code %}" style="margin-bottom:14px" onsubmit="return confirm('Marquer comme faites toutes les séances pas encore pointées ?')">{% csrf_token %}
   <input type="hidden" name="date" value="{{ jour|date:'Y-m-d' }}">
-  <button class="btn" type="submit">✓ Marquer les séances restantes comme faites</button>
+  <button class="btn statut-fait" type="submit">✓ Marquer les séances restantes comme faites</button>
 </form>
 {% endif %}
 <div class="carte tableau"><table>
@@ -40,10 +40,10 @@
         <input type="hidden" name="date" value="{{ jour|date:'Y-m-d' }}">
         <input name="motif" placeholder="Motif (facultatif)" aria-label="Motif" value="{{ p.motif }}" maxlength="200" style="padding:4px 8px;border:1px solid var(--border);border-radius:7px;font:inherit;font-size:.82rem;width:150px">
         {% if not futur %}
-        <button class="btn petit {% if p.statut == 'fait' %}choisi{% endif %}" name="statut" value="fait" type="submit">Fait</button>
-        <button class="btn petit {% if p.statut == 'absent' %}choisi{% endif %}" name="statut" value="absent" type="submit">Absent</button>
+        <button class="btn petit statut-fait {% if p.statut == 'fait' %}choisi{% endif %}" name="statut" value="fait" type="submit">✓ Fait</button>
+        <button class="btn petit statut-absent {% if p.statut == 'absent' %}choisi{% endif %}" name="statut" value="absent" type="submit">✗ Absent</button>
         {% endif %}
-        <button class="btn petit {% if p.statut == 'annule' %}choisi{% endif %}" name="statut" value="annule" type="submit">Annulé</button>
+        <button class="btn petit statut-annule {% if p.statut == 'annule' %}choisi{% endif %}" name="statut" value="annule" type="submit">Annulé</button>
       </form></td>
       {% endif %}
     </tr>

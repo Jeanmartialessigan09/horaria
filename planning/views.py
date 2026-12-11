@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count, Q
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -13,10 +13,10 @@ from django.views.decorators.http import require_POST
 from comptes.acces import (etablissement_requis, etablissements_visibles, peut_gerer, peut_suivre, profil,
                            suivi_requis)
 
-from . import grille, services
-from .forms import (ChargeForm, ClasseForm, EnseignantForm, EtablissementForm, MatiereForm, PointageForm,
+from . import grille, modeles, services
+from .forms import (ChargeForm, ClasseForm, EnseignantForm, EtablissementRapideForm, MatiereForm, PointageForm,
                     RattacherForm, ReglagesEtablissementForm, SalleForm, SeanceForm)
-from .models import Charge, Classe, Enseignant, Etablissement, Matiere, Pointage, Salle, Seance
+from .models import JOURS, NOMS_JOURS, Charge, Classe, Enseignant, Etablissement, Matiere, Pointage, Salle, Seance
 
 AVEC_DETAILS = ("charge__classe__etablissement", "charge__matiere", "charge__enseignant", "salle")
 
@@ -60,11 +60,51 @@ def accueil(request):
                                                      "total_en_cours": len(en_cours)})
 
 
+DESCRIPTIONS_TYPES = {"primaire": "CP1 à CM2", "college": "6e à 3e", "lycee": "Seconde à Terminale, séries A, C, D",
+                      "technique": "Séries F et G, ateliers", "superieur": "BTS, Licence, Master, par filière",
+                      "autre": "Je saisis tout moi-même"}
+
+
 @user_passes_test(lambda u: u.is_superuser)
 def etablissement_nouveau(request):
-    form = EtablissementForm(request.POST or None)
-    return _formulaire(request, form, "Nouvel établissement", reverse("accueil"), "Établissement « {obj} » créé.",
-                       apres=lambda e: reverse("etablissement", args=[e.code]))
+    """Création rapide : on choisit le type, Horaria propose les classes, matières et salles qui vont avec."""
+    form = EtablissementRapideForm(request.POST or None, initial={"type": "lycee", "nb_salles": 10, "groupes": 1})
+    envoye = request.method == "POST"
+    if envoye and form.is_valid():
+        d = form.cleaned_data
+        t = d["type"]
+        m = modeles.MODELES[t]
+        niveaux = [n for n in request.POST.getlist(f"{t}-niveaux") if n in m["niveaux"]]
+        filieres = [f for f in request.POST.getlist(f"{t}-filieres") if f in {c for c, _, _ in m["filieres"]}]
+        filieres += [f for f in modeles.liste_libre(d["autres_filieres"]) if m["filieres"]]
+        classes = modeles.noms_des_classes(t, niveaux, filieres, (d["groupes"] or 1) if m["groupes"] else 1)
+        classes += [(n, "", "") for n in modeles.liste_libre(d["autres_classes"])]
+        matieres = [x for x in request.POST.getlist(f"{t}-matieres") if x in m["matieres"]]
+        matieres += modeles.liste_libre(d["autres_matieres"])
+        donnees = {k: d[k] for k in ("nom", "type", "ville", "heure_debut", "heure_fin", "samedi")}
+        donnees["code"] = d["code"] or modeles.code_libre(d["nom"])
+        etab = modeles.creer_etablissement(donnees, classes, matieres, d["nb_salles"] or 0)
+        messages.success(request, f"« {etab} » est créé avec {etab.classes.count()} classes, {etab.matieres.count()} "
+                                  f"matières et {etab.salles.count()} salles. Étape suivante : les enseignants.")
+        return redirect("etablissement", code=etab.code)
+
+    def coche(t, champ, valeur, defaut):
+        return valeur in request.POST.getlist(f"{t}-{champ}") if envoye else defaut
+
+    types = []
+    for t, libelle in Etablissement.TYPES:
+        m = modeles.MODELES[t]
+        types.append({
+            "code": t, "libelle": libelle, "description": DESCRIPTIONS_TYPES[t], "modele": m,
+            "niveaux": [(n, coche(t, "niveaux", n, n in m.get("niveaux_coches", m["niveaux"]))) for n in m["niveaux"]],
+            "filieres": [(c, lib, coche(t, "filieres", c, defaut)) for c, lib, defaut in m["filieres"]],
+            "matieres": [(x, coche(t, "matieres", x, True)) for x in m["matieres"]],
+        })
+    reglages_js = {t: {"debut": m["horaires"][0], "fin": m["horaires"][1], "samedi": m["samedi"],
+                       "salles": m["salles"], "groupes": m["groupes"]} for t, m in modeles.MODELES.items()}
+    return render(request, "planning/etablissement_nouveau.html", {
+        "form": form, "types": types, "reglages_js": reglages_js, "abreges": modeles.ABREGES,
+        "type_choisi": form["type"].value() or "lycee"})
 
 
 # ------------------------------------------------------------------ « Où sont-ils maintenant ? »
@@ -85,33 +125,58 @@ def maintenant(request):
     q = request.GET.get("q", "").strip()
     resultats = []
     if q:
-        # SQLite ne met en minuscules que les lettres sans accent : on cherche aussi « KOUAMÉ » et « Éric ».
-        formes = {q, q.upper(), q.title()}
-        filtre = Q(matricule__iexact=q)
-        for f in formes:
-            filtre |= Q(nom__icontains=f) | Q(prenoms__icontains=f)
-        trouves = Enseignant.objects.filter(etablissements__in=etabs).filter(filtre).distinct().order_by("nom")[:10]
-        cle = q.casefold()
-        en_cours = [s for s in en_cours if cle in f"{s.charge.classe} {s.charge.enseignant} {s.charge.matiere}".casefold()]
-        t = local.time()
-        for ens in trouves:
-            du_jour = list(Seance.objects.filter(charge__enseignant=ens, jour=local.isoweekday())
-                           .select_related(*AVEC_DETAILS).order_by("debut"))
-            actuelle = next((s for s in du_jour if s.debut <= t < s.fin), None)
-            prochaine = next((s for s in du_jour if s.debut > t), None)
-            visible = {e.pk for e in etabs}
-            resultats.append({
-                "enseignant": ens,
-                "actuelle": actuelle,
-                "actuelle_visible": actuelle and actuelle.charge.classe.etablissement_id in visible,
-                "prochaine": prochaine if prochaine and prochaine.charge.classe.etablissement_id in visible else None,
-                "pointage": pointages.get(actuelle.pk) if actuelle else None,
-            })
-        en_cours = [s for s in en_cours if q.lower() in f"{s.charge.enseignant} {s.charge.classe}".lower()]
+        cle = services.sans_accents(q)
+        visible = {e.pk for e in etabs}
+        trouves = [e for e in Enseignant.objects.filter(etablissements__in=etabs).distinct()
+                   if services.correspond(cle, e.nom, e.prenoms, e.matricule)][:10]
+        resultats = [{"enseignant": e, **services.situation(e, moment, visible)} for e in trouves]
+        en_cours = [s for s in en_cours if services.correspond(
+            cle, s.charge.classe.nom, s.charge.enseignant.nom, s.charge.enseignant.prenoms, s.charge.matiere.nom)]
     lignes = [{"seance": s, "pointage": pointages.get(s.pk)} for s in en_cours]
     return render(request, "planning/maintenant.html", {
         "lignes": lignes, "moment": local, "choisi": choisi, "q": q, "code": code, "resultats": resultats,
         "etabs": etablissements_visibles(request.user)})
+
+
+@suivi_requis
+def suggestions(request):
+    """Propositions pendant la frappe (enseignants puis classes), seulement dans les établissements visibles."""
+    enseignants, classes = services.suggestions(request.GET.get("q", "")[:60], etablissements_visibles(request.user))
+    visibles = set(etablissements_visibles(request.user).values_list("pk", flat=True))
+    resultats = [{"type": "Enseignant", "titre": str(e),
+                  "detail": " · ".join([e.matricule] + [x.nom for x in e.etablissements.all() if x.pk in visibles]),
+                  "url": reverse("enseignant_grille", args=[e.pk])} for e in enseignants]
+    resultats += [{"type": "Classe", "titre": c.nom, "detail": c.etablissement.nom,
+                   "url": reverse("classe_grille", args=[c.etablissement.code, c.pk])} for c in classes]
+    return JsonResponse({"resultats": resultats})
+
+
+@suivi_requis
+def enseignants_tous(request):
+    """Tous les enseignants des établissements suivis, avec leur situation du moment et un lien vers leur semaine."""
+    etabs = etablissements_visibles(request.user)
+    visibles = set(etabs.values_list("pk", flat=True))
+    q = request.GET.get("q", "").strip()
+    cle = services.sans_accents(q)
+    tous = Enseignant.objects.filter(etablissements__in=etabs).distinct().prefetch_related("etablissements")
+    maintenant_ = timezone.now()
+    en_cours = {s.charge.enseignant_id: s for s in services.seances_du_moment(maintenant_, Etablissement.objects.all())}
+    absents = set(Pointage.objects.filter(date=timezone.localdate(), statut=Pointage.ABSENT, etablissement__in=etabs)
+                  .values_list("enseignant_id", flat=True))
+    minutes = {}
+    for s in Seance.objects.filter(charge__enseignant__in=tous).select_related("charge"):
+        minutes[s.charge.enseignant_id] = minutes.get(s.charge.enseignant_id, 0) + s.duree
+    lignes = []
+    for e in tous:
+        if q and not services.correspond(cle, e.nom, e.prenoms, e.matricule):
+            continue
+        s = en_cours.get(e.pk)
+        lignes.append({"enseignant": e, "minutes": minutes.get(e.pk, 0), "seance": s,
+                       "seance_visible": bool(s and s.charge.classe.etablissement_id in visibles),
+                       "absent": e.pk in absents,
+                       "etabs": [x for x in e.etablissements.all() if x.pk in visibles],
+                       "autres": sum(1 for x in e.etablissements.all() if x.pk not in visibles)})
+    return render(request, "planning/enseignants_tous.html", {"lignes": lignes, "q": q})
 
 
 # ------------------------------------------------------------------ établissement
@@ -121,7 +186,8 @@ def etablissement(request, etab):
     return render(request, "planning/etablissement.html", {
         "etab": etab, "classes": classes, "peut_gerer": peut_gerer(request.user, etab),
         "nb_enseignants": etab.enseignants.count(), "nb_salles": etab.salles.count(),
-        "nb_matieres": etab.matieres.count(), "nb_services": Charge.objects.filter(classe__etablissement=etab).count()})
+        "nb_matieres": etab.matieres.count(), "nb_services": Charge.objects.filter(classe__etablissement=etab).count(),
+        "nb_seances": Seance.objects.filter(charge__classe__etablissement=etab).count()})
 
 
 @etablissement_requis(gerer=True)
@@ -223,7 +289,7 @@ def classe_grille(request, etab, pk):
     return render(request, "planning/grille.html", {
         "etab": etab, "grille": g, "titre": f"Classe {classe}", "sous_titre": " · ".join(
             x for x in [classe.niveau, classe.filiere, f"{classe.effectif} élèves" if classe.effectif else ""] if x),
-        "classe": classe, "charges": charges, "peut_gerer": peut_gerer(request.user, etab),
+        "classe": classe, "charges": charges, "peut_gerer": peut_gerer(request.user, etab), "mode": "classe",
         "modifier": reverse("objet_modifier", args=[etab.code, "classes", classe.pk])})
 
 
@@ -235,6 +301,7 @@ def salle_grille(request, etab, pk):
     return render(request, "planning/grille.html", {
         "etab": etab, "grille": g, "titre": f"Salle {salle}",
         "sous_titre": f"{salle.capacite} places" if salle.capacite else "", "peut_gerer": peut_gerer(request.user, etab),
+        "mode": "salle",
         "modifier": reverse("objet_modifier", args=[etab.code, "salles", salle.pk])})
 
 
@@ -253,12 +320,30 @@ def enseignant_grille(request, pk):
         return not (lui_meme or request.user.is_superuser or s.charge.classe.etablissement_id in visibles)
 
     g = grille.construire(seances, titre_bloc="classe", masquer=masquer)
+    tout_voir = lui_meme or request.user.is_superuser
+    montrables = set(Etablissement.objects.values_list("pk", flat=True)) if tout_voir else visibles
+
+    # Résumé de la semaine : heures par établissement et par jour
+    par_etab, par_jour = {}, {n: 0 for n, _ in JOURS}
+    for s in seances:
+        nom = s.charge.classe.etablissement.nom if s.charge.classe.etablissement_id in montrables else "Autre établissement"
+        par_etab[nom] = par_etab.get(nom, 0) + s.duree
+        par_jour[s.jour] += s.duree
+    aujourd_hui = timezone.localdate()
+    pointages = Pointage.objects.filter(enseignant=ens, etablissement_id__in=montrables)
+    absences = (pointages.filter(statut=Pointage.ABSENT, date__gte=aujourd_hui - timedelta(days=30))
+                .select_related("classe", "matiere", "etablissement").order_by("-date", "-debut"))
+    faites_mois = sum(p.duree for p in pointages.filter(statut=Pointage.FAIT, date__gte=aujourd_hui.replace(day=1)))
     total = sum(s.duree for s in seances)
-    etabs = ", ".join(e.nom for e in ens.etablissements.all())
     return render(request, "planning/grille.html", {
-        "grille": g, "titre": "Mon emploi du temps" if lui_meme else str(ens),
-        "sous_titre": f"Matricule {ens.matricule} · {etabs} · {total // 60} h{total % 60:02d} par semaine",
-        "plusieurs_etabs": ens.etablissements.count() > 1})
+        "grille": g, "titre": "Mon emploi du temps" if lui_meme else str(ens), "enseignant": ens, "mode": "enseignant",
+        "sous_titre": f"Matricule {ens.matricule}" + (f" · {ens.telephone}" if ens.telephone else ""),
+        "plusieurs_etabs": ens.etablissements.count() > 1,
+        "etabs_caches": ens.etablissements.exclude(pk__in=montrables).exists(),
+        "situation": services.situation(ens, timezone.now(), montrables), "total": total,
+        "par_etab": sorted(par_etab.items(), key=lambda x: -x[1]),
+        "par_jour": [(NOMS_JOURS[n], m) for n, m in par_jour.items() if m],
+        "absences": absences[:10], "nb_absences": absences.count(), "faites_mois": faites_mois})
 
 
 # ------------------------------------------------------------------ séances

@@ -4,7 +4,7 @@
 {% block h1 %}Où sont-ils maintenant ?{% endblock %}
 {% block contenu %}
 <form method="get" class="filtres">
-  <div style="flex:1;min-width:220px"><label for="q">Enseignant ou classe</label><input id="q" type="search" name="q" value="{{ q }}" placeholder="Nom, prénom, matricule ou classe" style="width:100%"></div>
+  <div class="recherche-champ" style="flex:1;min-width:220px"><label for="q">Enseignant ou classe</label><input id="q" type="search" name="q" value="{{ q }}" placeholder="Tapez les premières lettres : nom, prénom, matricule ou classe" style="width:100%" autocomplete="off" data-suggestions="{% url 'suggestions' %}"></div>
   <div><label for="etab">Établissement</label><select id="etab" name="etab"><option value="">Tous</option>{% for e in etabs %}<option value="{{ e.code }}" {% if e.code == code %}selected{% endif %}>{{ e.nom }}</option>{% endfor %}</select></div>
   <div><label for="moment">Autre moment</label><input id="moment" type="datetime-local" name="moment" value="{% if choisi %}{{ moment|date:'Y-m-d\TH:i' }}{% endif %}"></div>
   <button class="btn principal" type="submit">Chercher</button>
@@ -17,8 +17,9 @@
   <div class="grille-cartes">
   {% for r in resultats %}
     <div class="carte">
-      <a href="{% url 'enseignant_grille' r.enseignant.pk %}"><b>{{ r.enseignant }}</b></a> <span class="discret" style="font-size:.82rem">· {{ r.enseignant.matricule }}</span>
+      <a class="lien-fort" href="{% url 'enseignant_grille' r.enseignant.pk %}">{{ r.enseignant }}</a> <span class="discret" style="font-size:.82rem">· {{ r.enseignant.matricule }}</span>
       <div style="margin-top:8px">
+      {% if r.absent_aujourdhui and r.pointage.statut != 'absent' %}<span class="pastille danger">Absence pointée aujourd'hui</span> {% endif %}
       {% if r.actuelle and r.actuelle_visible %}
         {% with s=r.actuelle %}
         <span class="pastille {% if r.pointage.statut == 'absent' %}danger{% else %}ok{% endif %}">{% if r.pointage.statut == 'absent' %}Absent (pointé){% else %}En cours{% endif %}</span>
@@ -33,6 +34,7 @@
         {% else %}<div class="discret" style="margin-top:6px">Plus de cours ce jour-là.</div>{% endif %}
       {% endif %}
       </div>
+      <div style="margin-top:12px"><a class="btn petit principal" href="{% url 'enseignant_grille' r.enseignant.pk %}">📅 Voir sa semaine complète</a></div>
     </div>
   {% empty %}<div class="carte vide">Aucun enseignant ne correspond.</div>{% endfor %}
   </div>

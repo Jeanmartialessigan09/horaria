@@ -152,3 +152,53 @@ def suivi_des_heures(etab, debut, fin):
             "taux": round(p["fait"] * 100 / passees) if passees else None,  # sur les jours déjà passés
         })
     return lignes
+
+
+# ------------------------------------------------------------------ recherche et situation d'un enseignant
+def sans_accents(texte):
+    """« KOUAMÉ Éric » → « kouame eric » : pour comparer sans se soucier des accents ni des majuscules."""
+    import unicodedata
+    decompose = unicodedata.normalize("NFKD", str(texte))
+    return "".join(c for c in decompose if not unicodedata.combining(c)).casefold()
+
+
+def correspond(cle, *textes):
+    """Vrai si un mot d'un des textes commence par la clé (« kou » trouve « KOUAMÉ », « eri » trouve « Éric »),
+    ou si la clé entière est au début du texte (« tle c » trouve « Tle C »)."""
+    for texte in textes:
+        t = sans_accents(texte)
+        if t.startswith(cle) or any(mot.startswith(cle) for mot in t.replace("-", " ").replace("'", " ").split()):
+            return True
+    return False
+
+
+def suggestions(q, etablissements, limite=8):
+    """Enseignants puis classes dont un mot commence par ce qui est tapé, dans les établissements visibles."""
+    cle = sans_accents(q.strip())
+    if not cle:
+        return [], []
+    enseignants = [e for e in Enseignant.objects.filter(etablissements__in=etablissements).distinct()
+                   .prefetch_related("etablissements") if correspond(cle, e.nom, e.prenoms, e.matricule)][:limite]
+    classes = [c for c in Classe.objects.filter(etablissement__in=etablissements).select_related("etablissement")
+               if correspond(cle, c.nom, c.filiere)][:max(0, limite - len(enseignants))]
+    return enseignants, classes
+
+
+def situation(enseignant, moment, visibles):
+    """Où est l'enseignant à ce moment : cours actuel, prochain cours du jour, pointage du jour.
+    `visibles` : numéros des établissements dont on peut montrer le détail."""
+    local = timezone.localtime(moment)
+    t = local.time()
+    du_jour = list(Seance.objects.filter(charge__enseignant=enseignant, jour=local.isoweekday())
+                   .select_related("charge__classe__etablissement", "charge__matiere", "salle").order_by("debut"))
+    actuelle = next((s for s in du_jour if s.debut <= t < s.fin), None)
+    prochaine = next((s for s in du_jour if s.debut > t), None)
+    pointage = (Pointage.objects.filter(seance=actuelle, date=local.date()).first() if actuelle else None)
+    return {
+        "actuelle": actuelle,
+        "actuelle_visible": bool(actuelle and actuelle.charge.classe.etablissement_id in visibles),
+        "prochaine": prochaine if prochaine and prochaine.charge.classe.etablissement_id in visibles else None,
+        "pointage": pointage,
+        "absent_aujourdhui": Pointage.objects.filter(enseignant=enseignant, date=local.date(), statut=Pointage.ABSENT,
+                                                     etablissement_id__in=visibles).exists(),
+    }

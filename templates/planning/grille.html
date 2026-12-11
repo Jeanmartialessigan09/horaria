@@ -2,13 +2,37 @@
 {% block titre %}{{ titre }}{% endblock %}
 {% block h1 %}{{ titre }}{% if sous_titre %}<div class="discret" style="font-size:.9rem;font-weight:400;margin-top:4px">{{ sous_titre }}</div>{% endif %}{% endblock %}
 {% block actions %}
-  {% if classe and peut_gerer %}<a class="btn principal" href="{% url 'seance_nouvelle' etab.code %}?classe={{ classe.pk }}">+ Séance</a>{% endif %}
-  {% if peut_gerer and modifier %}<a class="btn" href="{{ modifier }}">Modifier</a>{% endif %}
-  <button class="btn" type="button" onclick="window.print()">Imprimer</button>
+  {% if classe and peut_gerer %}<a class="btn principal" href="{% url 'seance_nouvelle' etab.code %}?classe={{ classe.pk }}">+ Ajouter une séance</a>{% endif %}
+  {% if peut_gerer and modifier %}<a class="btn" href="{{ modifier }}">✎ Modifier</a>{% endif %}
+  <button class="btn" type="button" onclick="window.print()">🖨 Imprimer</button>
 {% endblock %}
 {% block contenu %}
-{% if plusieurs_etabs %}<p class="discret pas-imprime" style="margin-top:0">Cet enseignant travaille dans plusieurs établissements : tous ses cours sont réunis ici. Les cours dans un établissement que vous ne suivez pas apparaissent seulement comme « Occupé ».</p>{% endif %}
-<div class="{% if charges %}deux-colonnes{% endif %}">
+{% if enseignant %}{% with st=situation %}
+<div class="situation carte pas-imprime {% if st.pointage.statut == 'absent' or st.absent_aujourdhui %}absent{% elif st.actuelle %}en-cours{% endif %}">
+  <div class="etiquette">En ce moment · {% now "H:i" %}</div>
+  {% if st.actuelle and st.actuelle_visible %}{% with s=st.actuelle %}
+    <div class="ligne"><span class="pastille {% if st.pointage.statut == 'absent' %}danger{% else %}ok{% endif %}">{% if st.pointage.statut == 'absent' %}Absent (pointé){% else %}En cours{% endif %}</span>
+      <b>{{ s.charge.matiere }}</b> avec la <b>{{ s.charge.classe }}</b>{% if s.salle %}, {{ s.salle.libelle }}{% endif %}
+      <span class="discret">· {{ s.charge.classe.etablissement }} · jusqu'à {{ s.fin|time:"H:i" }}</span></div>
+  {% endwith %}{% elif st.actuelle %}
+    <div class="ligne"><span class="pastille info">Occupé dans un autre établissement</span> jusqu'à {{ st.actuelle.fin|time:"H:i" }}</div>
+  {% else %}
+    <div class="ligne"><span class="pastille">Pas de cours en ce moment</span>
+      {% if st.prochaine %}Prochain cours à <b>{{ st.prochaine.debut|time:"H:i" }}</b> : {{ st.prochaine.charge.matiere }}, {{ st.prochaine.charge.classe }} <span class="discret">({{ st.prochaine.charge.classe.etablissement }})</span>
+      {% else %}<span class="discret">Plus de cours aujourd'hui.</span>{% endif %}</div>
+  {% endif %}
+  {% if st.absent_aujourdhui and st.pointage.statut != 'absent' %}<div class="ligne"><span class="pastille danger">Absence pointée aujourd'hui</span></div>{% endif %}
+</div>
+{% endwith %}{% endif %}
+
+{% if plusieurs_etabs %}<p class="discret pas-imprime" style="margin-top:0">Cet enseignant travaille dans plusieurs établissements : tous ses cours de la semaine sont réunis ici.{% if etabs_caches %} Les cours dans un établissement que vous ne suivez pas apparaissent seulement comme « Occupé ».{% endif %}</p>{% endif %}
+<p class="discret pas-imprime aide-clic">
+  {% if mode == "classe" and peut_gerer %}👆 Cliquez sur un cours pour le modifier ou le retirer.
+  {% elif mode == "classe" and je_peux_suivre %}👆 Cliquez sur un cours pour voir toute la semaine de l'enseignant.
+  {% elif mode == "salle" or mode == "enseignant" %}👆 Cliquez sur un cours pour ouvrir l'emploi du temps de la classe.{% endif %}
+</p>
+
+<div class="{% if charges or enseignant %}deux-colonnes{% endif %}">
   <div class="semaine" style="--jours:{{ grille.colonnes|length }};--hauteur:{{ grille.hauteur_px|floatformat:'0' }}px;--pas:66px" role="table" aria-label="Emploi du temps de la semaine">
     <div class="tete coin"></div>
     {% for c in grille.colonnes %}<div class="tete" role="columnheader">{{ c.nom }}</div>{% endfor %}
@@ -19,10 +43,14 @@
         {% if b.cache %}
         <div class="bloc cache" style="top:{{ b.haut|pct }};height:{{ b.hauteur|pct }}"><span class="h">{{ s.debut|time:"H:i" }}–{{ s.fin|time:"H:i" }}</span><br>Occupé (autre établissement)</div>
         {% else %}
-        <{% if peut_gerer and classe %}a href="{% url 'seance_modifier' etab.code s.pk %}"{% else %}div{% endif %} class="bloc c-{{ b.couleur }}{% if b.court %} court{% endif %}" style="top:{{ b.haut|pct }};height:{{ b.hauteur|pct }}" title="{{ s.charge.matiere }} · {{ s.charge.classe }} · {{ s.charge.enseignant }}{% if s.salle %} · {{ s.salle.libelle }}{% endif %}">
+        {% if mode == "classe" and peut_gerer %}{% url 'seance_modifier' etab.code s.pk as lien %}
+        {% elif mode == "classe" and je_peux_suivre %}{% url 'enseignant_grille' s.charge.enseignant_id as lien %}
+        {% elif mode == "salle" %}{% url 'classe_grille' etab.code s.charge.classe_id as lien %}
+        {% elif mode == "enseignant" %}{% url 'classe_grille' s.charge.classe.etablissement.code s.charge.classe_id as lien %}{% endif %}
+        <{% if lien %}a href="{{ lien }}"{% else %}div{% endif %} class="bloc c-{{ b.couleur }}{% if b.court %} court{% endif %}" style="top:{{ b.haut|pct }};height:{{ b.hauteur|pct }}" title="{{ s.charge.matiere }} · {{ s.charge.classe }} · {{ s.charge.enseignant }}{% if s.salle %} · {{ s.salle.libelle }}{% endif %}">
           <span class="h">{{ s.debut|time:"H:i" }}–{{ s.fin|time:"H:i" }}</span>
           <b>{{ s.charge.matiere }}</b> <span class="detail">{{ b.detail }}{% if not etab %}<br><span class="h">{{ s.charge.classe.etablissement }}</span>{% endif %}</span>
-        </{% if peut_gerer and classe %}a{% else %}div{% endif %}>
+        </{% if lien %}a{% else %}div{% endif %}>
         {% endif %}
       {% endwith %}{% endfor %}
     </div>
@@ -39,7 +67,24 @@
           {% if c.minutes_planifiees < dues %}<br><span class="pastille alerte">à placer</span>{% endif %}</td></tr>
       {% endwith %}{% endfor %}
     </table>
-    {% if peut_gerer %}<p style="margin-bottom:0"><a href="{% url 'service_nouveau' etab.code %}?classe={{ classe.pk }}">+ Ajouter un service à cette classe</a></p>{% endif %}
+    {% if peut_gerer %}<p style="margin-bottom:0"><a class="btn petit" href="{% url 'service_nouveau' etab.code %}?classe={{ classe.pk }}">+ Ajouter un service à cette classe</a></p>{% endif %}
+  </aside>
+  {% elif enseignant %}
+  <aside class="carte resume-semaine">
+    <h2>Sa semaine</h2>
+    <div class="gros">{{ total|duree }} <span class="discret">de cours par semaine</span></div>
+    <table>
+      {% for nom, m in par_etab %}<tr><td>{{ nom }}</td><td class="n">{{ m|duree }}</td></tr>{% endfor %}
+    </table>
+    <h3>Par jour</h3>
+    <div class="jours-resume">{% for nom, m in par_jour %}<span class="pastille">{{ nom }} : {{ m|duree }}</span>{% empty %}<span class="discret">Aucun cours placé.</span>{% endfor %}</div>
+    <h3>Ce mois-ci</h3>
+    <p style="margin:0">{{ faites_mois|duree }} de cours pointés « faits ».</p>
+    <h3>Absences (30 derniers jours)</h3>
+    {% for a in absences %}
+      <div class="absence"><span class="pastille danger">{{ a.date|date:"D j M" }}</span> {{ a.debut|time:"H:i" }} · {{ a.matiere }}, {{ a.classe }}{% if a.motif %} <span class="discret">— {{ a.motif }}</span>{% endif %}</div>
+    {% empty %}<p class="discret" style="margin:0">Aucune absence pointée.</p>{% endfor %}
+    {% if nb_absences > 10 %}<p class="discret">… et {{ nb_absences|add:"-10" }} autre(s).</p>{% endif %}
   </aside>
   {% endif %}
 </div>

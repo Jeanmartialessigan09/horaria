@@ -16,10 +16,18 @@
         {% if mon_enseignant %}<a class="{% if url == 'enseignant_grille' %}actif{% endif %}" href="{% url 'enseignant_grille' mon_enseignant.pk %}">Mon emploi du temps</a>{% endif %}
       {% else %}
         <a class="{% if url == 'accueil' %}actif{% endif %}" href="{% url 'accueil' %}">Établissements</a>
-        {% if je_peux_suivre %}<a class="{% if url == 'maintenant' %}actif{% endif %}" href="{% url 'maintenant' %}">Où sont-ils maintenant ?</a>{% endif %}
+        {% if je_peux_suivre %}<a class="{% if url == 'maintenant' %}actif{% endif %}" href="{% url 'maintenant' %}">Où sont-ils maintenant ?</a>
+        <a class="{% if url == 'enseignants_tous' or url == 'enseignant_grille' %}actif{% endif %}" href="{% url 'enseignants_tous' %}">Enseignants</a>{% endif %}
         {% if je_suis_admin %}<a href="{% url 'admin:index' %}">Comptes</a>{% endif %}
       {% endif %}
     </nav>
+    {% if je_peux_suivre %}
+    <form class="recherche-globale" method="get" action="{% url 'enseignants_tous' %}" role="search">
+      <label class="visually-hidden" for="recherche-globale">Chercher un enseignant ou une classe</label>
+      <input id="recherche-globale" type="search" name="q" placeholder="🔍 Enseignant ou classe…" autocomplete="off"
+             data-suggestions="{% url 'suggestions' %}">
+    </form>
+    {% endif %}
     <div class="moi">
       <span>{{ user.get_full_name|default:user.username }} · {{ mon_role }}</span>
       <form method="post" action="{% url 'deconnexion' %}">{% csrf_token %}<button type="submit">Se déconnecter</button></form>
@@ -40,5 +48,6 @@
   {% block contenu %}{% endblock %}
 </main>
 {% endwith %}
+{% if je_peux_suivre %}<script src="{% static 'horaria/recherche.js' %}" defer></script>{% endif %}
 </body>
 </html>

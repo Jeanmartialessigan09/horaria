@@ -3,13 +3,13 @@
 {% block surtitre %}<div class="surtitre">{{ maintenant|date:"l j F Y, H:i" }}</div>{% endblock %}
 {% block h1 %}Établissements{% endblock %}
 {% block actions %}
-  {% if je_peux_suivre %}<a class="btn principal" href="{% url 'maintenant' %}">Où sont-ils maintenant ? <span class="pastille">{{ total_en_cours }} cours</span></a>{% endif %}
-  {% if je_suis_admin %}<a class="btn" href="{% url 'etablissement_nouveau' %}">+ Établissement</a>{% endif %}
+  {% if je_peux_suivre %}<a class="btn" href="{% url 'maintenant' %}">Où sont-ils maintenant ? <span class="pastille">{{ total_en_cours }} cours</span></a>{% endif %}
+  {% if je_suis_admin %}<a class="btn principal" href="{% url 'etablissement_nouveau' %}">+ Nouvel établissement</a>{% endif %}
 {% endblock %}
 {% block contenu %}
 <div class="grille-cartes">
   {% for c in cartes %}
-  <a class="carte" href="{% url 'etablissement' c.etab.code %}" style="text-decoration:none;color:inherit">
+  <a class="carte carte-lien" href="{% url 'etablissement' c.etab.code %}">
     <div class="discret" style="font-size:.82rem">{{ c.etab.get_type_display }}{% if c.etab.ville %} · {{ c.etab.ville }}{% endif %}</div>
     <h2 style="margin:2px 0 14px;color:var(--brand)">{{ c.etab.nom }}</h2>
     <div class="chiffres" style="margin:0;grid-template-columns:repeat(3,1fr)">
@@ -21,6 +21,7 @@
       <span class="pastille {% if c.en_cours %}ok{% endif %}">{{ c.en_cours }} cours en ce moment</span>
       {% if c.absents %}<span class="pastille danger">{{ c.absents }} absence{{ c.absents|pluralize }} aujourd'hui</span>{% endif %}
     </div>
+    <span class="ouvrir">Ouvrir l'établissement →</span>
   </a>
   {% empty %}
   <div class="carte vide">Aucun établissement pour votre compte.{% if je_suis_admin %} <a href="{% url 'etablissement_nouveau' %}">Créer le premier</a>{% endif %}</div>

@@ -7,6 +7,19 @@
   <a class="btn" href="{% url 'reglages' etab.code %}">Réglages</a>
 {% endif %}{% endblock %}
 {% block contenu %}
+{% if peut_gerer and not nb_seances %}
+<section class="carte demarrage">
+  <h2>Pour démarrer, dans cet ordre</h2>
+  <ol>
+    <li class="{% if nb_matieres %}fait{% endif %}"><b>Matières</b> <span class="discret">({{ nb_matieres }})</span> <a class="btn petit" href="{% url 'matiere_nouvelle' etab.code %}">+ Ajouter</a></li>
+    <li class="{% if classes %}fait{% endif %}"><b>Classes</b> <span class="discret">({{ classes|length }})</span> <a class="btn petit" href="{% url 'classe_nouvelle' etab.code %}">+ Ajouter</a></li>
+    <li class="{% if nb_salles %}fait{% endif %}"><b>Salles</b> <span class="discret">({{ nb_salles }})</span> <a class="btn petit" href="{% url 'salle_nouvelle' etab.code %}">+ Ajouter</a></li>
+    <li class="{% if nb_enseignants %}fait{% endif %}"><b>Enseignants</b> <span class="discret">({{ nb_enseignants }})</span> <a class="btn petit" href="{% url 'enseignant_nouveau' etab.code %}">+ Nouveau</a> <a class="btn petit" href="{% url 'enseignant_rattacher' etab.code %}">Rattacher (déjà dans un autre établissement)</a></li>
+    <li class="{% if nb_services %}fait{% endif %}"><b>Services</b> : qui enseigne quoi à quelle classe <span class="discret">({{ nb_services }})</span> <a class="btn petit" href="{% url 'service_nouveau' etab.code %}">+ Ajouter</a></li>
+    <li><b>Séances</b> : ouvrez une classe ci-dessous, puis « + Ajouter une séance ».</li>
+  </ol>
+</section>
+{% endif %}
 <div class="chiffres">
   <div class="carte"><div class="libelle">Classes</div><div class="valeur">{{ classes|length }}</div></div>
   <div class="carte"><div class="libelle">Enseignants</div><div class="valeur">{{ nb_enseignants }}</div></div>
@@ -19,9 +32,9 @@
     <thead><tr><th>Classe</th><th>Niveau</th><th>Filière</th><th class="n">Effectif</th><th class="n">Séances / semaine</th><th></th></tr></thead>
     <tbody>
     {% for c in classes %}
-      <tr><td><a href="{% url 'classe_grille' etab.code c.pk %}"><b>{{ c.nom }}</b></a></td><td>{{ c.niveau }}</td><td>{{ c.filiere }}</td>
+      <tr><td><a class="lien-fort" href="{% url 'classe_grille' etab.code c.pk %}">{{ c.nom }}</a></td><td>{{ c.niveau }}</td><td>{{ c.filiere }}</td>
         <td class="n">{{ c.effectif|default:"—" }}</td><td class="n">{{ c.nb_seances }}</td>
-        <td class="n"><a class="btn petit" href="{% url 'classe_grille' etab.code c.pk %}">Emploi du temps</a></td></tr>
+        <td class="n"><a class="btn petit principal" href="{% url 'classe_grille' etab.code c.pk %}">📅 Emploi du temps</a></td></tr>
     {% empty %}<tr><td colspan="6" class="vide">Aucune classe.{% if peut_gerer %} Commencez par les matières, les enseignants et les classes, puis les services.{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>

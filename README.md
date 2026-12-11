@@ -11,9 +11,12 @@ L'idée vient d'un enseignant : un inspecteur se déplace parfois pour rien parc
 ## Ce que fait Horaria
 
 - **Plusieurs établissements** dans la même application, chacun avec ses classes, matières, salles, horaires et jours de cours (samedi ou non).
+- **Création rapide selon le type** : on choisit école primaire, collège, lycée, lycée technique ou grande école / université / BTS, et Horaria propose les bons niveaux, séries ou filières, les matières et les horaires (pas de « 6e » dans une université : là ce sont « IDA 1 », « FCGE 2 », « Master 1 »…). Un aperçu montre en direct les classes qui seront créées.
 - **Enseignants partagés** : un enseignant est identifié par son matricule et peut être rattaché à plusieurs établissements. Son emploi du temps réunit tous ses cours.
 - **Saisie sans conflit** : une séance est refusée si l'enseignant a déjà cours au même moment, *y compris dans un autre établissement*, si la classe a déjà cours, ou si la salle est occupée. La vérification se fait dans une transaction avec verrouillage des lignes, pour que deux saisies simultanées ne puissent pas créer un conflit.
-- **Grilles imprimables** par classe, par enseignant et par salle (mise en page paysage à l'impression).
+- **Grilles imprimables** par classe, par enseignant et par salle (mise en page paysage à l'impression). Chaque cours de la grille est cliquable (classe, enseignant ou modification selon la page).
+- **Semaine complète d'un enseignant** pour la direction et l'inspection : tous ses cours de la semaine dans tous ses établissements, ce qu'il fait en ce moment, ses heures par établissement et par jour, ses heures faites du mois et ses absences récentes.
+- **Recherche avec propositions** : dès les premières lettres tapées, Horaria propose les enseignants et les classes (sans tenir compte des accents ni des majuscules), limités aux établissements que l'on suit.
 - **« Où sont-ils maintenant ? »** : tous les cours en cours, avec le pointage, et une recherche d'enseignant (cours actuel ou prochain cours de la journée). On peut aussi choisir un autre moment.
 - **Appel du jour** : la direction pointe chaque séance (fait, enseignant absent, annulé) avec un motif.
 - **Suivi des heures** sur une période : heures dues, placées, prévues, faites, taux de réalisation, absences et séances non pointées, pour chaque classe, matière et enseignant.
@@ -26,6 +29,10 @@ L'idée vient d'un enseignant : un inspecteur se déplace parfois pour rien parc
 | Conflit refusé à la saisie | Recherche d'un enseignant |
 |---|---|
 | ![Conflit](docs/captures/conflit.png) | ![Recherche](docs/captures/recherche.png) |
+
+| Création rapide d'un établissement | Liste des enseignants |
+|---|---|
+| ![Création rapide](docs/captures/nouvel-etablissement.png) | ![Enseignants](docs/captures/enseignants-tous.png) |
 
 | Appel du jour | Suivi des heures |
 |---|---|
@@ -46,7 +53,7 @@ Une direction ne voit que son établissement. Quand elle consulte l'emploi du te
 
 ## Tests
 
-56 tests automatiques couvrent les conflits (même enseignant dans un autre établissement, classe, salle, séances qui se touchent, modification d'une séance), les créneaux, les droits de chaque rôle, le pointage (mauvais jour, date future, historique gardé), le calcul des heures, la page « maintenant » et la commande de démonstration.
+76 tests automatiques couvrent la création rapide selon le type d'établissement, les propositions de recherche (accents, visibilité par établissement), la semaine complète d'un enseignant, les conflits (même enseignant dans un autre établissement, classe, salle, séances qui se touchent, modification d'une séance), les créneaux, les droits de chaque rôle, le pointage (mauvais jour, date future, historique gardé), le calcul des heures, la page « maintenant » et la commande de démonstration.
 
 ```bash
 python manage.py test
