@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block titre %}Appel du jour · {{ etab.nom }}{% endblock %}
+{% block h1 %}Appel du {{ jour|date:"l j F Y" }}{% endblock %}
+{% block actions %}
+  <a class="btn" href="?date={{ veille|date:'Y-m-d' }}">← Veille</a>
+  <form method="get" class="actions"><input type="date" name="date" value="{{ jour|date:'Y-m-d' }}" aria-label="Choisir une date" class="btn" style="font-weight:400"><button class="btn" type="submit">Voir</button></form>
+  <a class="btn" href="?date={{ lendemain|date:'Y-m-d' }}">Lendemain →</a>
+{% endblock %}
+{% block contenu %}
+{% if not jour_de_cours %}
+  <div class="carte vide">Pas de cours ce jour-là dans cet établissement.</div>
+{% else %}
+<div class="chiffres">
+  <div class="carte"><div class="libelle">Séances prévues</div><div class="valeur">{{ lignes|length }}</div></div>
+  <div class="carte"><div class="libelle">Déjà pointées</div><div class="valeur">{{ nb_pointes }}</div></div>
+  <div class="carte"><div class="libelle">Enseignants absents</div><div class="valeur {% if nb_absents %}rouge{% endif %}">{{ nb_absents }}</div></div>
+</div>
+{% if peut_gerer and not futur and nb_pointes < lignes|length %}
+<form method="post" action="{% url 'appel_tout_fait' etab.code %}" style="margin-bottom:14px" onsubmit="return confirm('Marquer comme faites toutes les séances pas encore pointées ?')">{% csrf_token %}
+  <input type="hidden" name="date" value="{{ jour|date:'Y-m-d' }}">
+  <button class="btn" type="submit">✓ Marquer les séances restantes comme faites</button>
+</form>
+{% endif %}
+<div class="carte tableau"><table>
+  <thead><tr><th>Heure</th><th>Classe</th><th>Matière</th><th>Enseignant</th><th>Salle</th><th>État</th>{% if peut_gerer %}<th>Pointer</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for l in lignes %}{% with s=l.seance p=l.pointage %}
+    <tr>
+      <td class="n" style="text-align:left">{{ s.debut|time:"H:i" }}–{{ s.fin|time:"H:i" }}</td>
+      <td>{{ s.charge.classe }}</td><td>{{ s.charge.matiere }}</td>
+      <td><a href="{% url 'enseignant_grille' s.charge.enseignant_id %}">{{ s.charge.enseignant }}</a></td>
+      <td>{{ s.salle|default:"—" }}</td>
+      <td>{% if not p %}<span class="pastille">À pointer</span>
+          {% elif p.statut == "fait" %}<span class="pastille ok">Cours fait</span>
+          {% elif p.statut == "absent" %}<span class="pastille danger">Enseignant absent</span>
+          {% else %}<span class="pastille alerte">Annulé</span>{% endif %}
+          {% if p.motif %}<div class="discret" style="font-size:.8rem">{{ p.motif }}</div>{% endif %}</td>
+      {% if peut_gerer %}
+      <td><form method="post" action="{% url 'appel_pointer' etab.code s.pk %}" class="actions" style="flex-wrap:nowrap">{% csrf_token %}
+        <input type="hidden" name="date" value="{{ jour|date:'Y-m-d' }}">
+        <input name="motif" placeholder="Motif (facultatif)" aria-label="Motif" value="{{ p.motif }}" maxlength="200" style="padding:4px 8px;border:1px solid var(--border);border-radius:7px;font:inherit;font-size:.82rem;width:150px">
+        {% if not futur %}
+        <button class="btn petit {% if p.statut == 'fait' %}choisi{% endif %}" name="statut" value="fait" type="submit">Fait</button>
+        <button class="btn petit {% if p.statut == 'absent' %}choisi{% endif %}" name="statut" value="absent" type="submit">Absent</button>
+        {% endif %}
+        <button class="btn petit {% if p.statut == 'annule' %}choisi{% endif %}" name="statut" value="annule" type="submit">Annulé</button>
+      </form></td>
+      {% endif %}
+    </tr>
+  {% endwith %}{% empty %}<tr><td colspan="7" class="vide">Aucune séance ce jour-là.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% endblock %}

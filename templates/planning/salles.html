@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titre %}Salles · {{ etab.nom }}{% endblock %}
+{% block h1 %}Salles{% endblock %}
+{% block actions %}{% if peut_gerer %}<a class="btn principal" href="{% url 'salle_nouvelle' etab.code %}">+ Salle</a>{% endif %}{% endblock %}
+{% block contenu %}
+<div class="carte tableau"><table>
+  <thead><tr><th>Salle</th><th class="n">Capacité</th><th class="n">Séances / semaine</th><th></th></tr></thead>
+  <tbody>
+  {% for s in objets %}
+    <tr><td><a href="{% url 'salle_grille' etab.code s.pk %}"><b>{{ s.nom }}</b></a></td><td class="n">{{ s.capacite|default:"—" }}</td><td class="n">{{ s.nb }}</td>
+      <td class="n"><a class="btn petit" href="{% url 'salle_grille' etab.code s.pk %}">Occupation</a>
+        {% if peut_gerer %}<a class="btn petit" href="{% url 'objet_modifier' etab.code 'salles' s.pk %}">Modifier</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4" class="vide">Aucune salle.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

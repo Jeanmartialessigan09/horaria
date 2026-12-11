@@ -1,0 +1,23 @@
+{% load static %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion · Horaria</title>
+  <link rel="stylesheet" href="{% static 'horaria/horaria.css' %}">
+</head>
+<body class="page-connexion">
+  <main class="carte">
+    <div class="logo" style="color:var(--ink);margin-bottom:18px">{% include "logo.svg" %} Horaria</div>
+    <h1>Connexion</h1>
+    <p class="discret" style="margin:4px 0 20px">Les emplois du temps de vos établissements, à jour et consultables à tout moment.</p>
+    {% if form.errors %}<p class="encadre-erreurs" role="alert">Identifiant ou mot de passe incorrect.</p>{% endif %}
+    <form method="post">{% csrf_token %}
+      <div class="champ"><label for="id_username">Identifiant</label>{{ form.username }}</div>
+      <div class="champ"><label for="id_password">Mot de passe</label>{{ form.password }}</div>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn principal" type="submit" style="width:100%;justify-content:center;padding:10px">Se connecter</button>
+    </form>
+  </main>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% load horaria %}
+{% block titre %}Suivi des heures · {{ etab.nom }}{% endblock %}
+{% block h1 %}Suivi des heures{% endblock %}
+{% block actions %}<button class="btn" type="button" onclick="window.print()">Imprimer</button>{% endblock %}
+{% block contenu %}
+<form method="get" class="filtres pas-imprime">
+  <div><label for="du">Du</label><input type="date" id="du" name="du" value="{{ du|date:'Y-m-d' }}"></div>
+  <div><label for="au">Au</label><input type="date" id="au" name="au" value="{{ au|date:'Y-m-d' }}"></div>
+  <button class="btn principal" type="submit">Afficher</button>
+</form>
+<div class="chiffres">
+  <div class="carte"><div class="libelle">Heures prévues</div><div class="valeur">{{ total.prevues|duree }}</div><div class="discret" style="font-size:.8rem">sur la période</div></div>
+  <div class="carte"><div class="libelle">Heures faites</div><div class="valeur vert">{{ total.faites|duree }}</div></div>
+  <div class="carte"><div class="libelle">Taux de réalisation</div><div class="valeur {% if total.taux is not None and total.taux < 80 %}rouge{% endif %}">{% if total.taux is None %}—{% else %}{{ total.taux }} %{% endif %}</div><div class="discret" style="font-size:.8rem">jours déjà passés</div></div>
+  <div class="carte"><div class="libelle">Absences d'enseignants</div><div class="valeur {% if total.absences %}rouge{% endif %}">{{ total.absences }}</div></div>
+  <div class="carte"><div class="libelle">Séances non pointées</div><div class="valeur">{{ total.non_pointees }}</div></div>
+</div>
+<div class="carte tableau"><table>
+  <thead><tr><th>Classe</th><th>Matière</th><th>Enseignant</th><th class="n">Dues / sem.</th><th class="n">Placées / sem.</th><th class="n">Prévues</th><th class="n">Faites</th><th class="n">Taux</th><th class="n">Absences</th><th class="n">Non pointées</th></tr></thead>
+  <tbody>
+  {% for l in lignes %}
+    <tr><td>{{ l.charge.classe }}</td><td>{{ l.charge.matiere }}</td><td>{{ l.charge.enseignant }}</td>
+      <td class="n">{{ l.dues|duree }}</td><td class="n {% if l.planifiees < l.dues %}rouge{% endif %}">{{ l.planifiees|duree }}</td>
+      <td class="n">{{ l.prevues|duree }}</td><td class="n">{{ l.faites|duree }}</td>
+      <td class="n">{% if l.taux is None %}—{% elif l.taux < 80 %}<span class="pastille danger">{{ l.taux }} %</span>{% elif l.taux < 100 %}<span class="pastille alerte">{{ l.taux }} %</span>{% else %}<span class="pastille ok">{{ l.taux }} %</span>{% endif %}</td>
+      <td class="n {% if l.absences %}rouge{% endif %}">{{ l.absences }}</td><td class="n">{{ l.non_pointees }}</td></tr>
+  {% empty %}<tr><td colspan="10" class="vide">Aucun service dans cet établissement.</td></tr>{% endfor %}
+  </tbody>
+  {% if lignes %}<tfoot><tr><td colspan="3">Total</td><td class="n">{{ total.dues|duree }}</td><td class="n">{{ total.planifiees|duree }}</td><td class="n">{{ total.prevues|duree }}</td><td class="n">{{ total.faites|duree }}</td><td class="n">{% if total.taux is not None %}{{ total.taux }} %{% endif %}</td><td class="n">{{ total.absences }}</td><td class="n">{{ total.non_pointees }}</td></tr></tfoot>{% endif %}
+</table></div>
+<p class="discret" style="font-size:.85rem">Prévues : séances de l'emploi du temps sur toute la période. Faites : séances pointées « cours fait ». Le taux compare les heures faites aux heures prévues des jours déjà passés.</p>
+{% endblock %}

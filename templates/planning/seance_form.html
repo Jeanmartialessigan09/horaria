@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titre %}{% if seance %}Modifier la séance{% else %}Nouvelle séance{% endif %}{% endblock %}
+{% block h1 %}{% if seance %}Modifier la séance{% else %}Nouvelle séance{% endif %}{% if classe %} · {{ classe }}{% endif %}{% endblock %}
+{% block contenu %}
+<div class="carte formulaire">
+  <form method="post" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="encadre-erreurs" role="alert"><b>Séance non enregistrée :</b>{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>
+    {% endif %}
+    {% with f=form.charge %}<div class="champ"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}<div class="aide">{{ f.help_text }}</div>{% for e in f.errors %}<p class="erreur">{{ e }}</p>{% endfor %}</div>{% endwith %}
+    <div class="ligne-champs">
+      {% for f in form %}{% if f.name != "charge" %}
+      <div class="champ"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<p class="erreur">{{ e }}</p>{% endfor %}</div>
+      {% endif %}{% endfor %}
+    </div>
+    <p class="discret" style="font-size:.85rem">Horaria refuse la séance si l'enseignant a déjà cours au même moment (y compris dans un autre établissement), si la classe a déjà cours, ou si la salle est occupée.</p>
+    <div class="actions">
+      <button class="btn principal" type="submit">Enregistrer</button>
+      <a class="btn" href="{{ retour }}">Annuler</a>
+    </div>
+  </form>
+  {% if seance %}
+  <form method="post" action="{% url 'seance_supprimer' etab.code seance.pk %}" style="margin-top:18px;border-top:1px solid var(--border-subtle);padding-top:14px" onsubmit="return confirm('Retirer cette séance de l\'emploi du temps ?')">{% csrf_token %}
+    <button class="btn danger" type="submit">Retirer cette séance</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

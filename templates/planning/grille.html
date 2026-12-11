@@ -1,0 +1,46 @@
+{% extends "base.html" %}{% load horaria %}
+{% block titre %}{{ titre }}{% endblock %}
+{% block h1 %}{{ titre }}{% if sous_titre %}<div class="discret" style="font-size:.9rem;font-weight:400;margin-top:4px">{{ sous_titre }}</div>{% endif %}{% endblock %}
+{% block actions %}
+  {% if classe and peut_gerer %}<a class="btn principal" href="{% url 'seance_nouvelle' etab.code %}?classe={{ classe.pk }}">+ Séance</a>{% endif %}
+  {% if peut_gerer and modifier %}<a class="btn" href="{{ modifier }}">Modifier</a>{% endif %}
+  <button class="btn" type="button" onclick="window.print()">Imprimer</button>
+{% endblock %}
+{% block contenu %}
+{% if plusieurs_etabs %}<p class="discret pas-imprime" style="margin-top:0">Cet enseignant travaille dans plusieurs établissements : tous ses cours sont réunis ici. Les cours dans un établissement que vous ne suivez pas apparaissent seulement comme « Occupé ».</p>{% endif %}
+<div class="{% if charges %}deux-colonnes{% endif %}">
+  <div class="semaine" style="--jours:{{ grille.colonnes|length }};--hauteur:{{ grille.hauteur_px|floatformat:'0' }}px;--pas:66px" role="table" aria-label="Emploi du temps de la semaine">
+    <div class="tete coin"></div>
+    {% for c in grille.colonnes %}<div class="tete" role="columnheader">{{ c.nom }}</div>{% endfor %}
+    <div class="heures" aria-hidden="true">{% for h in grille.heures %}<span style="top:{{ h.haut|pct }}">{{ h.texte }}</span>{% endfor %}</div>
+    {% for c in grille.colonnes %}
+    <div class="jour" role="cell" aria-label="{{ c.nom }}">
+      {% for b in c.blocs %}{% with s=b.seance %}
+        {% if b.cache %}
+        <div class="bloc cache" style="top:{{ b.haut|pct }};height:{{ b.hauteur|pct }}"><span class="h">{{ s.debut|time:"H:i" }}–{{ s.fin|time:"H:i" }}</span><br>Occupé (autre établissement)</div>
+        {% else %}
+        <{% if peut_gerer and classe %}a href="{% url 'seance_modifier' etab.code s.pk %}"{% else %}div{% endif %} class="bloc c-{{ b.couleur }}{% if b.court %} court{% endif %}" style="top:{{ b.haut|pct }};height:{{ b.hauteur|pct }}" title="{{ s.charge.matiere }} · {{ s.charge.classe }} · {{ s.charge.enseignant }}{% if s.salle %} · {{ s.salle.libelle }}{% endif %}">
+          <span class="h">{{ s.debut|time:"H:i" }}–{{ s.fin|time:"H:i" }}</span>
+          <b>{{ s.charge.matiere }}</b> <span class="detail">{{ b.detail }}{% if not etab %}<br><span class="h">{{ s.charge.classe.etablissement }}</span>{% endif %}</span>
+        </{% if peut_gerer and classe %}a{% else %}div{% endif %}>
+        {% endif %}
+      {% endwith %}{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if charges %}
+  <aside class="carte pas-imprime">
+    <h2>Heures de la classe</h2>
+    <table>
+      {% for c in charges %}{% with dues=c.minutes_dues %}
+      <tr><td><span class="puce c-{{ c.matiere.couleur }}" style="border:1px solid"></span>{{ c.matiere }}<br><span class="discret" style="font-size:.8rem">{{ c.enseignant }}</span></td>
+        <td class="n">{{ c.minutes_planifiees|duree }} / {{ dues|duree }}
+          {% if c.minutes_planifiees < dues %}<br><span class="pastille alerte">à placer</span>{% endif %}</td></tr>
+      {% endwith %}{% endfor %}
+    </table>
+    {% if peut_gerer %}<p style="margin-bottom:0"><a href="{% url 'service_nouveau' etab.code %}?classe={{ classe.pk }}">+ Ajouter un service à cette classe</a></p>{% endif %}
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

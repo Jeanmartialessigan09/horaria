@@ -1,0 +1,11 @@
+<nav class="onglets pas-imprime" aria-label="Rubriques de l'établissement">
+  <a class="{% if url == 'etablissement' or url == 'classe_grille' or url == 'seance_nouvelle' or url == 'seance_modifier' %}actif{% endif %}" href="{% url 'etablissement' etab.code %}">Classes</a>
+  <a class="{% if url == 'enseignants' or url == 'enseignant_nouveau' or url == 'enseignant_rattacher' %}actif{% endif %}" href="{% url 'enseignants' etab.code %}">Enseignants</a>
+  <a class="{% if url == 'services' or url == 'service_nouveau' or url == 'service_modifier' %}actif{% endif %}" href="{% url 'services' etab.code %}">Services</a>
+  <a class="{% if url == 'matieres' or url == 'matiere_nouvelle' %}actif{% endif %}" href="{% url 'matieres' etab.code %}">Matières</a>
+  <a class="{% if url == 'salles' or url == 'salle_grille' or url == 'salle_nouvelle' %}actif{% endif %}" href="{% url 'salles' etab.code %}">Salles</a>
+  {% if je_peux_suivre %}
+  <a class="{% if url == 'appel' %}actif{% endif %}" href="{% url 'appel' etab.code %}">Appel du jour</a>
+  <a class="{% if url == 'suivi' %}actif{% endif %}" href="{% url 'suivi' etab.code %}">Suivi des heures</a>
+  {% endif %}
+</nav>

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titre %}{{ etab.nom }}{% endblock %}
+{% block surtitre %}<div class="surtitre">{{ etab.get_type_display }}{% if etab.ville %} · {{ etab.ville }}{% endif %} · cours de {{ etab.heure_debut|time:"H:i" }} à {{ etab.heure_fin|time:"H:i" }}{% if etab.samedi %}, samedi compris{% endif %}</div>{% endblock %}
+{% block h1 %}{{ etab.nom }}{% endblock %}
+{% block actions %}{% if peut_gerer %}
+  <a class="btn principal" href="{% url 'classe_nouvelle' etab.code %}">+ Classe</a>
+  <a class="btn" href="{% url 'reglages' etab.code %}">Réglages</a>
+{% endif %}{% endblock %}
+{% block contenu %}
+<div class="chiffres">
+  <div class="carte"><div class="libelle">Classes</div><div class="valeur">{{ classes|length }}</div></div>
+  <div class="carte"><div class="libelle">Enseignants</div><div class="valeur">{{ nb_enseignants }}</div></div>
+  <div class="carte"><div class="libelle">Services</div><div class="valeur">{{ nb_services }}</div></div>
+  <div class="carte"><div class="libelle">Matières</div><div class="valeur">{{ nb_matieres }}</div></div>
+  <div class="carte"><div class="libelle">Salles</div><div class="valeur">{{ nb_salles }}</div></div>
+</div>
+<div class="carte tableau">
+  <table>
+    <thead><tr><th>Classe</th><th>Niveau</th><th>Filière</th><th class="n">Effectif</th><th class="n">Séances / semaine</th><th></th></tr></thead>
+    <tbody>
+    {% for c in classes %}
+      <tr><td><a href="{% url 'classe_grille' etab.code c.pk %}"><b>{{ c.nom }}</b></a></td><td>{{ c.niveau }}</td><td>{{ c.filiere }}</td>
+        <td class="n">{{ c.effectif|default:"—" }}</td><td class="n">{{ c.nb_seances }}</td>
+        <td class="n"><a class="btn petit" href="{% url 'classe_grille' etab.code c.pk %}">Emploi du temps</a></td></tr>
+    {% empty %}<tr><td colspan="6" class="vide">Aucune classe.{% if peut_gerer %} Commencez par les matières, les enseignants et les classes, puis les services.{% endif %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block titre %}Accès refusé{% endblock %}
+{% block h1 %}Accès refusé{% endblock %}
+{% block contenu %}<div class="carte">Votre rôle ne permet pas cette action. <a href="{% url 'accueil' %}">Retour à l'accueil</a></div>{% endblock %}

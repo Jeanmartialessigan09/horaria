@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titre %}Matières · {{ etab.nom }}{% endblock %}
+{% block h1 %}Matières{% endblock %}
+{% block actions %}{% if peut_gerer %}<a class="btn principal" href="{% url 'matiere_nouvelle' etab.code %}">+ Matière</a>{% endif %}{% endblock %}
+{% block contenu %}
+<div class="carte tableau"><table>
+  <thead><tr><th>Matière</th><th>Couleur dans les grilles</th><th class="n">Services</th><th></th></tr></thead>
+  <tbody>
+  {% for m in objets %}
+    <tr><td><b>{{ m.nom }}</b></td><td><span class="puce c-{{ m.couleur }}" style="border:1px solid"></span>{{ m.get_couleur_display }}</td><td class="n">{{ m.nb }}</td>
+      <td class="n">{% if peut_gerer %}<a class="btn petit" href="{% url 'objet_modifier' etab.code 'matieres' m.pk %}">Modifier</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4" class="vide">Aucune matière.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

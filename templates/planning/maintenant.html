@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block titre %}Où sont-ils maintenant ?{% endblock %}
+{% block surtitre %}<div class="surtitre">{% if choisi %}Situation au{% else %}En ce moment,{% endif %} {{ moment|date:"l j F Y à H:i" }}</div>{% endblock %}
+{% block h1 %}Où sont-ils maintenant ?{% endblock %}
+{% block contenu %}
+<form method="get" class="filtres">
+  <div style="flex:1;min-width:220px"><label for="q">Enseignant ou classe</label><input id="q" type="search" name="q" value="{{ q }}" placeholder="Nom, prénom, matricule ou classe" style="width:100%"></div>
+  <div><label for="etab">Établissement</label><select id="etab" name="etab"><option value="">Tous</option>{% for e in etabs %}<option value="{{ e.code }}" {% if e.code == code %}selected{% endif %}>{{ e.nom }}</option>{% endfor %}</select></div>
+  <div><label for="moment">Autre moment</label><input id="moment" type="datetime-local" name="moment" value="{% if choisi %}{{ moment|date:'Y-m-d\TH:i' }}{% endif %}"></div>
+  <button class="btn principal" type="submit">Chercher</button>
+  {% if q or code or choisi %}<a class="btn" href="{% url 'maintenant' %}">Maintenant</a>{% endif %}
+</form>
+
+{% if q %}
+<section style="margin-bottom:22px">
+  <h2>Enseignants trouvés</h2>
+  <div class="grille-cartes">
+  {% for r in resultats %}
+    <div class="carte">
+      <a href="{% url 'enseignant_grille' r.enseignant.pk %}"><b>{{ r.enseignant }}</b></a> <span class="discret" style="font-size:.82rem">· {{ r.enseignant.matricule }}</span>
+      <div style="margin-top:8px">
+      {% if r.actuelle and r.actuelle_visible %}
+        {% with s=r.actuelle %}
+        <span class="pastille {% if r.pointage.statut == 'absent' %}danger{% else %}ok{% endif %}">{% if r.pointage.statut == 'absent' %}Absent (pointé){% else %}En cours{% endif %}</span>
+        <div style="margin-top:6px"><b>{{ s.charge.matiere }}</b> avec la {{ s.charge.classe }}{% if s.salle %}, {{ s.salle.libelle }}{% endif %}<br>
+          <span class="discret">{{ s.charge.classe.etablissement }} · jusqu'à {{ s.fin|time:"H:i" }}</span></div>
+        {% endwith %}
+      {% elif r.actuelle %}
+        <span class="pastille info">Occupé dans un autre établissement</span>
+      {% else %}
+        <span class="pastille">Pas de cours en ce moment</span>
+        {% if r.prochaine %}<div class="discret" style="margin-top:6px">Prochain cours à {{ r.prochaine.debut|time:"H:i" }} : {{ r.prochaine.charge.matiere }}, {{ r.prochaine.charge.classe }} ({{ r.prochaine.charge.classe.etablissement }})</div>
+        {% else %}<div class="discret" style="margin-top:6px">Plus de cours ce jour-là.</div>{% endif %}
+      {% endif %}
+      </div>
+    </div>
+  {% empty %}<div class="carte vide">Aucun enseignant ne correspond.</div>{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<h2>Cours en ce moment <span class="pastille">{{ lignes|length }}</span></h2>
+<div class="carte tableau"><table>
+  <thead><tr><th>Établissement</th><th>Classe</th><th>Matière</th><th>Enseignant</th><th>Salle</th><th>Horaire</th><th>Pointage</th></tr></thead>
+  <tbody>
+  {% for l in lignes %}{% with s=l.seance p=l.pointage %}
+    <tr><td>{{ s.charge.classe.etablissement }}</td>
+      <td><a href="{% url 'classe_grille' s.charge.classe.etablissement.code s.charge.classe_id %}">{{ s.charge.classe }}</a></td>
+      <td><span class="puce c-{{ s.charge.matiere.couleur }}" style="border:1px solid"></span>{{ s.charge.matiere }}</td>
+      <td><a href="{% url 'enseignant_grille' s.charge.enseignant_id %}">{{ s.charge.enseignant }}</a></td>
+      <td>{{ s.salle|default:"—" }}</td><td class="n" style="text-align:left">{{ s.debut|time:"H:i" }}–{{ s.fin|time:"H:i" }}</td>
+      <td>{% if not p %}<span class="pastille">Pas encore pointé</span>{% elif p.statut == "fait" %}<span class="pastille ok">Fait</span>{% elif p.statut == "absent" %}<span class="pastille danger">Enseignant absent</span>{% else %}<span class="pastille alerte">Annulé</span>{% endif %}</td></tr>
+  {% endwith %}{% empty %}<tr><td colspan="7" class="vide">Aucun cours à ce moment-là.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

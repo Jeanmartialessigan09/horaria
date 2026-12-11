@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titre %}{{ titre }}{% endblock %}
+{% block h1 %}{{ titre }}{% endblock %}
+{% block contenu %}
+<div class="carte formulaire">
+  {% if aide %}<p class="discret" style="margin-top:0">{{ aide }}</p>{% endif %}
+  <form method="post" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="encadre-erreurs" role="alert">{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+    {% for champ in form %}
+      <div class="champ">
+        {% if champ.widget_type == "checkbox" %}<label>{{ champ }} {{ champ.label }}</label>
+        {% else %}<label for="{{ champ.id_for_label }}">{{ champ.label }}</label>{{ champ }}{% endif %}
+        {% if champ.help_text %}<div class="aide">{{ champ.help_text }}</div>{% endif %}
+        {% for e in champ.errors %}<p class="erreur">{{ e }}</p>{% endfor %}
+      </div>
+    {% endfor %}
+    <div class="actions">
+      <button class="btn principal" type="submit">Enregistrer</button>
+      <a class="btn" href="{{ retour }}">Annuler</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titre %}Enseignants · {{ etab.nom }}{% endblock %}
+{% block h1 %}Enseignants{% endblock %}
+{% block actions %}{% if peut_gerer %}
+  <a class="btn principal" href="{% url 'enseignant_nouveau' etab.code %}">+ Nouvel enseignant</a>
+  <a class="btn" href="{% url 'enseignant_rattacher' etab.code %}">Rattacher un enseignant existant</a>
+{% endif %}{% endblock %}
+{% block contenu %}
+<div class="carte tableau"><table>
+  <thead><tr><th>Matricule</th><th>Nom</th><th>Téléphone</th><th>Établissements</th><th class="n">Services ici</th><th></th></tr></thead>
+  <tbody>
+  {% for e in objets %}
+    <tr><td>{{ e.matricule }}</td><td><b>{{ e.nom }}</b> {{ e.prenoms }}</td><td>{{ e.telephone }}</td>
+      <td>{% if e.nb_etabs > 1 %}<span class="pastille info">{{ e.nb_etabs }} établissements</span>{% else %}<span class="discret">celui-ci</span>{% endif %}</td>
+      <td class="n">{{ e.nb }}</td>
+      <td class="n"><a class="btn petit" href="{% url 'enseignant_grille' e.pk %}">Emploi du temps</a></td></tr>
+  {% empty %}<tr><td colspan="6" class="vide">Aucun enseignant rattaché.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

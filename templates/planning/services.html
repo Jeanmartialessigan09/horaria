@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% load horaria %}
+{% block titre %}Services · {{ etab.nom }}{% endblock %}
+{% block h1 %}Services d'enseignement{% endblock %}
+{% block actions %}{% if peut_gerer %}<a class="btn principal" href="{% url 'service_nouveau' etab.code %}">+ Service</a>{% endif %}{% endblock %}
+{% block contenu %}
+<p class="discret" style="margin-top:0">Qui enseigne quelle matière à quelle classe, combien d'heures par semaine, et combien sont déjà placées dans l'emploi du temps.</p>
+<div class="carte tableau"><table>
+  <thead><tr><th>Classe</th><th>Matière</th><th>Enseignant</th><th class="n">Heures dues</th><th class="n">Placées</th><th></th></tr></thead>
+  <tbody>
+  {% for c in charges %}{% with placees=c.minutes_planifiees dues=c.minutes_dues %}
+    <tr><td><a href="{% url 'classe_grille' etab.code c.classe_id %}">{{ c.classe }}</a></td>
+      <td><span class="puce c-{{ c.matiere.couleur }}" style="border:1px solid"></span>{{ c.matiere }}</td>
+      <td><a href="{% url 'enseignant_grille' c.enseignant_id %}">{{ c.enseignant }}</a></td>
+      <td class="n">{{ dues|duree }}</td>
+      <td class="n">{{ placees|duree }}
+        {% if placees < dues %} <span class="pastille alerte">à compléter</span>{% elif placees > dues %} <span class="pastille danger">trop</span>{% else %} <span class="pastille ok">complet</span>{% endif %}</td>
+      <td class="n">{% if peut_gerer %}
+        <a class="btn petit" href="{% url 'service_modifier' etab.code c.pk %}">Modifier</a>
+        <form method="post" action="{% url 'service_supprimer' etab.code c.pk %}" style="display:inline" onsubmit="return confirm('Supprimer ce service et ses séances de l\'emploi du temps ?')">{% csrf_token %}<button class="btn petit danger" type="submit">Supprimer</button></form>
+      {% endif %}</td></tr>
+  {% endwith %}{% empty %}<tr><td colspan="6" class="vide">Aucun service.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

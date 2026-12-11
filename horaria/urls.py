@@ -1,0 +1,43 @@
+from django.contrib import admin
+from django.contrib.auth import views as auth_views
+from django.urls import path, re_path
+
+from planning import views as v
+
+E = "e/<slug:code>/"
+
+urlpatterns = [
+    path("", v.accueil, name="accueil"),
+    path("connexion/", auth_views.LoginView.as_view(template_name="comptes/connexion.html",
+                                                    redirect_authenticated_user=True), name="connexion"),
+    path("deconnexion/", auth_views.LogoutView.as_view(), name="deconnexion"),
+    path("maintenant/", v.maintenant, name="maintenant"),
+    path("etablissements/nouveau/", v.etablissement_nouveau, name="etablissement_nouveau"),
+    path("enseignants/<int:pk>/", v.enseignant_grille, name="enseignant_grille"),
+    path(E, v.etablissement, name="etablissement"),
+    path(E + "reglages/", v.reglages, name="reglages"),
+    path(E + "classes/nouvelle/", v.objet_form, {"quoi": "classes"}, name="classe_nouvelle"),
+    path(E + "classes/<int:pk>/", v.classe_grille, name="classe_grille"),
+    path(E + "matieres/", v.liste, {"quoi": "matieres"}, name="matieres"),
+    path(E + "matieres/nouvelle/", v.objet_form, {"quoi": "matieres"}, name="matiere_nouvelle"),
+    path(E + "salles/", v.liste, {"quoi": "salles"}, name="salles"),
+    path(E + "salles/nouvelle/", v.objet_form, {"quoi": "salles"}, name="salle_nouvelle"),
+    path(E + "salles/<int:pk>/", v.salle_grille, name="salle_grille"),
+    re_path(r"^e/(?P<code>[-\w]+)/(?P<quoi>classes|matieres|salles)/(?P<pk>[0-9]+)/modifier/$", v.objet_form,
+            name="objet_modifier"),
+    path(E + "enseignants/", v.liste, {"quoi": "enseignants"}, name="enseignants"),
+    path(E + "enseignants/nouveau/", v.enseignant_nouveau, name="enseignant_nouveau"),
+    path(E + "enseignants/rattacher/", v.enseignant_rattacher, name="enseignant_rattacher"),
+    path(E + "services/", v.services_liste, name="services"),
+    path(E + "services/nouveau/", v.service_form, name="service_nouveau"),
+    path(E + "services/<int:pk>/modifier/", v.service_form, name="service_modifier"),
+    path(E + "services/<int:pk>/supprimer/", v.service_supprimer, name="service_supprimer"),
+    path(E + "seances/nouvelle/", v.seance_form, name="seance_nouvelle"),
+    path(E + "seances/<int:pk>/", v.seance_form, name="seance_modifier"),
+    path(E + "seances/<int:pk>/supprimer/", v.seance_supprimer, name="seance_supprimer"),
+    path(E + "appel/", v.appel, name="appel"),
+    path(E + "appel/tout-fait/", v.appel_tout_fait, name="appel_tout_fait"),
+    path(E + "appel/<int:pk>/", v.appel_pointer, name="appel_pointer"),
+    path(E + "suivi/", v.suivi, name="suivi"),
+    path("admin/", admin.site.urls),
+]
