@@ -3,7 +3,7 @@
 {% block h1 %}Nouvel établissement{% endblock %}
 {% block contenu %}
 <form method="post" class="creation" id="creation" novalidate>{% csrf_token %}
-  {% if form.errors %}<div class="encadre-erreurs" role="alert"><b>À corriger :</b>{% for champ in form %}{% for e in champ.errors %}<p>{{ champ.label }} : {{ e }}</p>{% endfor %}{% endfor %}{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+  {% if form.errors or dform.errors %}<div class="encadre-erreurs" role="alert"><b>À corriger :</b>{% for champ in form %}{% for e in champ.errors %}<p>{{ champ.label }} : {{ e }}</p>{% endfor %}{% endfor %}{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}{% for champ in dform %}{% for e in champ.errors %}<p>Directeur, {{ champ.label|lower }} : {{ e }}</p>{% endfor %}{% endfor %}</div>{% endif %}
 
   <section class="carte etape">
     <h2><span class="numero">1</span> Quel type d'établissement ?</h2>
@@ -74,6 +74,12 @@
     <div class="ligne-champs"><div class="champ"><label for="id_nb_salles">{{ form.nb_salles.label }}</label>{{ form.nb_salles }}<div class="aide">Nommées Salle 1, Salle 2… (renommables ensuite).</div></div></div>
   </section>
 
+  <section class="carte etape">
+    <h2><span class="numero">6</span> Son directeur</h2>
+    <p class="discret">Le directeur se connecte avec son identifiant pour saisir les enseignants et l'emploi du temps de son établissement. Un même directeur peut gérer plusieurs établissements.</p>
+    {% include "comptes/_directeur.html" %}
+  </section>
+
   <div class="actions barre-creation">
     <button class="btn principal grand" type="submit">Créer l'établissement</button>
     <a class="btn" href="{% url 'accueil' %}">Annuler</a>
@@ -83,4 +89,5 @@
 {{ reglages_js|json_script:"reglages-types" }}
 {{ abreges|json_script:"abreges" }}
 <script src="{% static 'horaria/creation.js' %}"></script>
+<script src="{% static 'horaria/directeur.js' %}"></script>
 {% endblock %}

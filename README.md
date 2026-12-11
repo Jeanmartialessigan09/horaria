@@ -20,7 +20,8 @@ L'idée vient d'un enseignant : un inspecteur se déplace parfois pour rien parc
 - **« Où sont-ils maintenant ? »** : tous les cours en cours, avec le pointage, et une recherche d'enseignant (cours actuel ou prochain cours de la journée). On peut aussi choisir un autre moment.
 - **Appel du jour** : la direction pointe chaque séance (fait, enseignant absent, annulé) avec un motif.
 - **Suivi des heures** sur une période : heures dues, placées, prévues, faites, taux de réalisation, absences et séances non pointées, pour chaque classe, matière et enseignant.
-- **Rôles** : administrateur, direction d'établissement (gère son établissement), inspection (consulte et suit, sans rien modifier), enseignant (voit seulement son propre emploi du temps).
+- **Rôles** : administrateur (crée les établissements et leurs directeurs), direction d'établissement (saisit et gère l'emploi du temps de son ou ses établissements), inspection (voit tous les établissements, même ceux créés après elle, sans rien modifier). Pas de compte enseignant : les enseignants n'ont rien à saisir.
+- **Un directeur créé avec chaque établissement** : identifiant fabriqué à partir du nom et mot de passe provisoire affiché une seule fois (jamais mis dans un message ou un cookie, page non gardée en cache), ou choix d'un directeur existant, qui gère alors plusieurs établissements avec le même compte. L'administrateur peut ajouter, retirer ou redonner un mot de passe à un directeur ; chacun peut changer son mot de passe.
 
 | Où sont-ils maintenant ? | Enseignant dans deux établissements |
 |---|---|
@@ -53,7 +54,7 @@ Une direction ne voit que son établissement. Quand elle consulte l'emploi du te
 
 ## Tests
 
-76 tests automatiques couvrent la création rapide selon le type d'établissement, les propositions de recherche (accents, visibilité par établissement), la semaine complète d'un enseignant, les conflits (même enseignant dans un autre établissement, classe, salle, séances qui se touchent, modification d'une séance), les créneaux, les droits de chaque rôle, le pointage (mauvais jour, date future, historique gardé), le calcul des heures, la page « maintenant » et la commande de démonstration.
+88 tests automatiques couvrent la création rapide avec son directeur (nouveau ou existant, identifiant déjà pris, mot de passe affiché une seule fois), la visibilité de l'inspection, la création rapide selon le type d'établissement, les propositions de recherche (accents, visibilité par établissement), la semaine complète d'un enseignant, les conflits (même enseignant dans un autre établissement, classe, salle, séances qui se touchent, modification d'une séance), les créneaux, les droits de chaque rôle, le pointage (mauvais jour, date future, historique gardé), le calcul des heures, la page « maintenant » et la commande de démonstration.
 
 ```bash
 python manage.py test
@@ -73,7 +74,7 @@ python manage.py runserver
 
 Sous Windows, une fois l'installation faite, un double-clic suffit : `lancer-demo.bat` prépare la démonstration si besoin et ouvre le navigateur ; `montrer-sur-telephone.bat` affiche une adresse à ouvrir depuis un téléphone connecté au même Wi-Fi.
 
-La commande `donnees_demo` crée un lycée et un institut de BTS qui partagent des enseignants, place automatiquement tout l'emploi du temps en passant par les mêmes contrôles que la saisie à la main, puis ajoute quatre semaines de pointages. Elle crée les comptes `demo-admin`, `demo-direction`, `demo-inspecteur` et `demo-enseignant` ; leur mot de passe est lu dans `HORARIA_DEMO_MDP` ou tiré au hasard et affiché une seule fois. Elle refuse de tourner sur une base qui contient déjà des données.
+La commande `donnees_demo` crée un lycée et un institut de BTS qui partagent des enseignants, place automatiquement tout l'emploi du temps en passant par les mêmes contrôles que la saisie à la main, puis ajoute quatre semaines de pointages. Elle crée les comptes `demo-admin`, `demo-direction` (lycée), `demo-direction-bts` (institut) et `demo-inspecteur` ; leur mot de passe est lu dans `HORARIA_DEMO_MDP` ou tiré au hasard et affiché une seule fois. Elle refuse de tourner sur une base qui contient déjà des données.
 
 ## Méthode de travail
 

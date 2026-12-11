@@ -1,0 +1,20 @@
+{# Choix du directeur : nouveau compte ou compte existant. Variable attendue : dform. #}
+<div class="choix-directeur">
+  <div class="cases" role="radiogroup" aria-label="Directeur">
+    {% for r in dform.choix %}<label class="case">{{ r.tag }} {{ r.choice_label }}</label>{% endfor %}
+  </div>
+  <div class="bloc-directeur" data-choix="nouveau">
+    <div class="ligne-champs">
+      <div class="champ"><label for="{{ dform.prenoms.id_for_label }}">{{ dform.prenoms.label }}</label>{{ dform.prenoms }}{% for e in dform.prenoms.errors %}<div class="erreur">{{ e }}</div>{% endfor %}</div>
+      <div class="champ"><label for="{{ dform.nom.id_for_label }}">{{ dform.nom.label }}</label>{{ dform.nom }}{% for e in dform.nom.errors %}<div class="erreur">{{ e }}</div>{% endfor %}</div>
+      <div class="champ"><label for="{{ dform.identifiant.id_for_label }}">{{ dform.identifiant.label }} <span class="discret">(facultatif)</span></label>{{ dform.identifiant }}{% for e in dform.identifiant.errors %}<div class="erreur">{{ e }}</div>{% endfor %}</div>
+    </div>
+    <p class="aide" style="margin:0">Horaria fabrique un mot de passe provisoire et vous l'affiche une seule fois, juste après. Le directeur pourra le changer depuis « Mot de passe ».</p>
+  </div>
+  {% if dform.fields.choix.choices|length > 1 %}
+  <div class="bloc-directeur" data-choix="existant">
+    <div class="champ"><label for="{{ dform.existant.id_for_label }}">{{ dform.existant.label }}</label>{{ dform.existant }}{% for e in dform.existant.errors %}<div class="erreur">{{ e }}</div>{% endfor %}</div>
+    <p class="aide" style="margin:0">Il gardera ses autres établissements et gérera aussi celui-ci, avec le même identifiant et le même mot de passe.</p>
+  </div>
+  {% endif %}
+</div>

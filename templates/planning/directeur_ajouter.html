@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% load static %}
+{% block titre %}Ajouter un directeur{% endblock %}
+{% block surtitre %}<div class="surtitre">{{ etab.nom }}</div>{% endblock %}
+{% block h1 %}Ajouter un directeur{% endblock %}
+{% block contenu %}
+<form method="post" class="carte formulaire" novalidate style="max-width:820px">{% csrf_token %}
+  {% include "comptes/_directeur.html" %}
+  <div class="actions" style="margin-top:16px">
+    <button class="btn principal" type="submit">Ajouter ce directeur</button>
+    <a class="btn" href="{% url 'etablissement' etab.code %}">Annuler</a>
+  </div>
+</form>
+<script src="{% static 'horaria/directeur.js' %}"></script>
+{% endblock %}

@@ -9,7 +9,6 @@ class ProfilInline(admin.StackedInline):
     model = Profil
     can_delete = False
     filter_horizontal = ["etablissements"]
-    autocomplete_fields = ["enseignant"]
 
 
 class CompteAdmin(UserAdmin):

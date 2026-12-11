@@ -1,8 +1,10 @@
 from datetime import date, datetime, timedelta
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -10,6 +12,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from comptes.directeurs import DirecteurForm, mot_de_passe_provisoire
+from comptes.models import Profil
 from comptes.acces import (etablissement_requis, etablissements_visibles, peut_gerer, peut_suivre, profil,
                            suivi_requis)
 
@@ -41,10 +45,7 @@ def _date(texte, defaut):
 # ------------------------------------------------------------------ accueil
 @login_required
 def accueil(request):
-    p = profil(request.user)
-    if p and p.role == "enseignant" and not request.user.is_superuser:
-        if p.enseignant_id:
-            return redirect("enseignant_grille", pk=p.enseignant_id)
+    if not request.user.is_superuser and not profil(request.user):
         return render(request, "planning/sans_acces.html")
     etabs = etablissements_visibles(request.user).annotate(
         nb_classes=Count("classes", distinct=True), nb_enseignants=Count("enseignants", distinct=True))
@@ -69,8 +70,9 @@ DESCRIPTIONS_TYPES = {"primaire": "CP1 à CM2", "college": "6e à 3e", "lycee": 
 def etablissement_nouveau(request):
     """Création rapide : on choisit le type, Horaria propose les classes, matières et salles qui vont avec."""
     form = EtablissementRapideForm(request.POST or None, initial={"type": "lycee", "nb_salles": 10, "groupes": 1})
+    dform = DirecteurForm(request.POST or None, prefix="dir")
     envoye = request.method == "POST"
-    if envoye and form.is_valid():
+    if envoye and form.is_valid() and dform.is_valid():
         d = form.cleaned_data
         t = d["type"]
         m = modeles.MODELES[t]
@@ -83,10 +85,10 @@ def etablissement_nouveau(request):
         matieres += modeles.liste_libre(d["autres_matieres"])
         donnees = {k: d[k] for k in ("nom", "type", "ville", "heure_debut", "heure_fin", "samedi")}
         donnees["code"] = d["code"] or modeles.code_libre(d["nom"])
-        etab = modeles.creer_etablissement(donnees, classes, matieres, d["nb_salles"] or 0)
-        messages.success(request, f"« {etab} » est créé avec {etab.classes.count()} classes, {etab.matieres.count()} "
-                                  f"matières et {etab.salles.count()} salles. Étape suivante : les enseignants.")
-        return redirect("etablissement", code=etab.code)
+        with transaction.atomic():
+            etab = modeles.creer_etablissement(donnees, classes, matieres, d["nb_salles"] or 0)
+            compte, mdp = dform.enregistrer(etab)
+        return _identifiants(request, etab, compte, mdp, cree=True)
 
     def coche(t, champ, valeur, defaut):
         return valeur in request.POST.getlist(f"{t}-{champ}") if envoye else defaut
@@ -103,8 +105,56 @@ def etablissement_nouveau(request):
     reglages_js = {t: {"debut": m["horaires"][0], "fin": m["horaires"][1], "samedi": m["samedi"],
                        "salles": m["salles"], "groupes": m["groupes"]} for t, m in modeles.MODELES.items()}
     return render(request, "planning/etablissement_nouveau.html", {
-        "form": form, "types": types, "reglages_js": reglages_js, "abreges": modeles.ABREGES,
+        "form": form, "dform": dform, "types": types, "reglages_js": reglages_js, "abreges": modeles.ABREGES,
         "type_choisi": form["type"].value() or "lycee"})
+
+
+def _identifiants(request, etab, compte, mdp, cree=False):
+    """Page qui montre UNE SEULE FOIS l'identifiant et le mot de passe provisoire du directeur (jamais enregistrés
+    en clair, jamais mis dans un message ou un cookie). Elle n'est pas gardée en cache par le navigateur."""
+    rep = render(request, "planning/identifiants.html", {
+        "etab": etab, "compte": compte, "mdp": mdp, "cree": cree,
+        "adresse": request.build_absolute_uri(reverse("connexion"))})
+    rep["Cache-Control"] = "no-store"
+    return rep
+
+
+@user_passes_test(lambda u: u.is_superuser)
+@etablissement_requis()
+def directeur_ajouter(request, etab):
+    """L'administrateur ajoute un directeur (nouveau ou existant) à un établissement déjà créé."""
+    dform = DirecteurForm(request.POST or None, prefix="dir")
+    if request.method == "POST" and dform.is_valid():
+        compte, mdp = dform.enregistrer(etab)
+        if mdp is None:
+            messages.success(request, f"{compte.get_full_name() or compte} gère maintenant aussi « {etab} ».")
+            return redirect("etablissement", code=etab.code)
+        return _identifiants(request, etab, compte, mdp)
+    return render(request, "planning/directeur_ajouter.html", {"etab": etab, "dform": dform})
+
+
+@user_passes_test(lambda u: u.is_superuser)
+@require_POST
+@etablissement_requis()
+def directeur_mot_de_passe(request, etab, pk):
+    """Nouveau mot de passe provisoire pour un directeur de cet établissement (s'il l'a oublié)."""
+    compte = get_object_or_404(get_user_model(), pk=pk, is_superuser=False, profil__role=Profil.DIRECTION,
+                               profil__etablissements=etab)
+    mdp = mot_de_passe_provisoire()
+    compte.set_password(mdp)
+    compte.save(update_fields=["password"])
+    return _identifiants(request, etab, compte, mdp)
+
+
+@user_passes_test(lambda u: u.is_superuser)
+@require_POST
+@etablissement_requis()
+def directeur_retirer(request, etab, pk):
+    """Retire un directeur de cet établissement (son compte et ses autres établissements ne changent pas)."""
+    compte = get_object_or_404(get_user_model(), pk=pk, profil__role=Profil.DIRECTION, profil__etablissements=etab)
+    compte.profil.etablissements.remove(etab)
+    messages.success(request, f"{compte.get_full_name() or compte} ne gère plus « {etab} ».")
+    return redirect("etablissement", code=etab.code)
 
 
 # ------------------------------------------------------------------ « Où sont-ils maintenant ? »
@@ -187,7 +237,9 @@ def etablissement(request, etab):
         "etab": etab, "classes": classes, "peut_gerer": peut_gerer(request.user, etab),
         "nb_enseignants": etab.enseignants.count(), "nb_salles": etab.salles.count(),
         "nb_matieres": etab.matieres.count(), "nb_services": Charge.objects.filter(classe__etablissement=etab).count(),
-        "nb_seances": Seance.objects.filter(charge__classe__etablissement=etab).count()})
+        "nb_seances": Seance.objects.filter(charge__classe__etablissement=etab).count(),
+        "directeurs": (get_user_model().objects.filter(profil__role=Profil.DIRECTION, profil__etablissements=etab)
+                       .order_by("last_name") if request.user.is_superuser else None)})
 
 
 @etablissement_requis(gerer=True)
@@ -308,20 +360,16 @@ def salle_grille(request, etab, pk):
 @login_required
 def enseignant_grille(request, pk):
     ens = get_object_or_404(Enseignant, pk=pk)
-    p = profil(request.user)
-    lui_meme = bool(p and p.enseignant_id == ens.pk)
     visibles = set(etablissements_visibles(request.user).values_list("pk", flat=True))
-    if not (lui_meme or request.user.is_superuser or (peut_suivre(request.user) and
-                                                       ens.etablissements.filter(pk__in=visibles).exists())):
+    if not (peut_suivre(request.user) and ens.etablissements.filter(pk__in=visibles).exists()):
         raise Http404
     seances = Seance.objects.filter(charge__enseignant=ens).select_related(*AVEC_DETAILS)
 
     def masquer(s):  # cours dans un établissement que l'on ne suit pas : « occupé », sans détail
-        return not (lui_meme or request.user.is_superuser or s.charge.classe.etablissement_id in visibles)
+        return s.charge.classe.etablissement_id not in visibles
 
     g = grille.construire(seances, titre_bloc="classe", masquer=masquer)
-    tout_voir = lui_meme or request.user.is_superuser
-    montrables = set(Etablissement.objects.values_list("pk", flat=True)) if tout_voir else visibles
+    montrables = visibles
 
     # Résumé de la semaine : heures par établissement et par jour
     par_etab, par_jour = {}, {n: 0 for n, _ in JOURS}
@@ -336,7 +384,7 @@ def enseignant_grille(request, pk):
     faites_mois = sum(p.duree for p in pointages.filter(statut=Pointage.FAIT, date__gte=aujourd_hui.replace(day=1)))
     total = sum(s.duree for s in seances)
     return render(request, "planning/grille.html", {
-        "grille": g, "titre": "Mon emploi du temps" if lui_meme else str(ens), "enseignant": ens, "mode": "enseignant",
+        "grille": g, "titre": str(ens), "enseignant": ens, "mode": "enseignant",
         "sous_titre": f"Matricule {ens.matricule}" + (f" · {ens.telephone}" if ens.telephone else ""),
         "plusieurs_etabs": ens.etablissements.count() > 1,
         "etabs_caches": ens.etablissements.exclude(pk__in=montrables).exists(),

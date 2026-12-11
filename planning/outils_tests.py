@@ -40,15 +40,13 @@ class BaseTest(TestCase):
         cls.admin = User.objects.create_superuser("admin", password=MDP)
         cls.direction = cls.compte("direction", Profil.DIRECTION, [cls.lycee])
         cls.direction_b = cls.compte("direction-b", Profil.DIRECTION, [cls.bts])
-        cls.inspecteur = cls.compte("inspecteur", Profil.INSPECTEUR, [cls.lycee, cls.bts])
-        cls.inspecteur_a = cls.compte("inspecteur-a", Profil.INSPECTEUR, [cls.lycee])
-        cls.enseignant = cls.compte("enseignant", Profil.ENSEIGNANT, [], enseignant=cls.prof)
-        cls.enseignant2 = cls.compte("enseignant2", Profil.ENSEIGNANT, [], enseignant=cls.prof2)
+        cls.inspecteur = cls.compte("inspecteur", Profil.INSPECTEUR, [])  # voit tout
+        cls.sans_role = User.objects.create_user("sans-role", password=MDP)  # compte sans profil
 
     @staticmethod
-    def compte(nom, role, etabs, enseignant=None):
+    def compte(nom, role, etabs):
         u = get_user_model().objects.create_user(nom, password=MDP)
-        Profil.objects.create(user=u, role=role, enseignant=enseignant).etablissements.add(*etabs)
+        Profil.objects.create(user=u, role=role).etablissements.add(*etabs)
         return u
 
     @staticmethod

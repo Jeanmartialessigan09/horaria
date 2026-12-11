@@ -7,6 +7,20 @@
   <a class="btn" href="{% url 'reglages' etab.code %}">Réglages</a>
 {% endif %}{% endblock %}
 {% block contenu %}
+{% if directeurs is not None %}
+<section class="carte direction-etab">
+  <div class="entete-section"><h2>Direction</h2><a class="btn petit principal" href="{% url 'directeur_ajouter' etab.code %}">+ Ajouter un directeur</a></div>
+  {% for d in directeurs %}
+  <div class="ligne-directeur">
+    <span><b>{{ d.get_full_name|default:d.username }}</b> <span class="discret">· identifiant <code>{{ d.username }}</code>{% if not d.is_active %} · compte désactivé{% endif %}</span></span>
+    <span class="actions">
+      <form method="post" action="{% url 'directeur_mot_de_passe' etab.code d.pk %}" onsubmit="return confirm('Donner un nouveau mot de passe à {{ d.get_full_name|default:d.username|escapejs }} ? L’ancien ne marchera plus.')">{% csrf_token %}<button class="btn petit" type="submit">🔑 Nouveau mot de passe</button></form>
+      <form method="post" action="{% url 'directeur_retirer' etab.code d.pk %}" onsubmit="return confirm('Retirer {{ d.get_full_name|default:d.username|escapejs }} de cet établissement ? Son compte et ses autres établissements ne changent pas.')">{% csrf_token %}<button class="btn petit danger" type="submit">Retirer</button></form>
+    </span>
+  </div>
+  {% empty %}<p class="alerte-texte" style="margin:0">Cet établissement n'a pas encore de directeur : personne ne peut y saisir l'emploi du temps à part vous.</p>{% endfor %}
+</section>
+{% endif %}
 {% if peut_gerer and not nb_seances %}
 <section class="carte demarrage">
   <h2>Pour démarrer, dans cet ordre</h2>

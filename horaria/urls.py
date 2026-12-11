@@ -11,6 +11,10 @@ urlpatterns = [
     path("connexion/", auth_views.LoginView.as_view(template_name="comptes/connexion.html",
                                                     redirect_authenticated_user=True), name="connexion"),
     path("deconnexion/", auth_views.LogoutView.as_view(), name="deconnexion"),
+    path("mot-de-passe/", auth_views.PasswordChangeView.as_view(
+        template_name="comptes/mot_de_passe.html", success_url="/mot-de-passe/fait/"), name="mot_de_passe"),
+    path("mot-de-passe/fait/", auth_views.PasswordChangeDoneView.as_view(
+        template_name="comptes/mot_de_passe_fait.html"), name="mot_de_passe_fait"),
     path("maintenant/", v.maintenant, name="maintenant"),
     path("etablissements/nouveau/", v.etablissement_nouveau, name="etablissement_nouveau"),
     path("enseignants/", v.enseignants_tous, name="enseignants_tous"),
@@ -18,6 +22,9 @@ urlpatterns = [
     path("recherche/suggestions/", v.suggestions, name="suggestions"),
     path(E, v.etablissement, name="etablissement"),
     path(E + "reglages/", v.reglages, name="reglages"),
+    path(E + "directeurs/ajouter/", v.directeur_ajouter, name="directeur_ajouter"),
+    path(E + "directeurs/<int:pk>/mot-de-passe/", v.directeur_mot_de_passe, name="directeur_mot_de_passe"),
+    path(E + "directeurs/<int:pk>/retirer/", v.directeur_retirer, name="directeur_retirer"),
     path(E + "classes/nouvelle/", v.objet_form, {"quoi": "classes"}, name="classe_nouvelle"),
     path(E + "classes/<int:pk>/", v.classe_grille, name="classe_grille"),
     path(E + "matieres/", v.liste, {"quoi": "matieres"}, name="matieres"),

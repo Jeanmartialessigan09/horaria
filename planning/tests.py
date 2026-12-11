@@ -186,9 +186,9 @@ class OuSontIls(BaseTest):
         self.assertContains(rep, "Tle C")
 
     def test_recherche_enseignant_occupe_ailleurs(self):
-        """L'inspecteur du seul lycée voit que l'enseignant est occupé ailleurs, sans le détail du cours."""
+        """La direction du seul lycée voit que l'enseignant est occupé ailleurs, sans le détail du cours."""
         self.seance(self.c_bts, 1, (8, 0), (10, 0))
-        self.connecter(self.inspecteur_a)
+        self.connecter(self.direction)
         rep = self.client.get(reverse("maintenant"), {"moment": "2026-12-07T09:00", "q": "kouamé"})
         self.assertContains(rep, "Occupé dans un autre établissement")
         self.assertNotContains(rep, "BTS 1")
@@ -307,7 +307,8 @@ class Reglages(BaseTest):
         self.assertEqual(self.client.get(reverse("etablissement_nouveau")).status_code, 302)
         self.connecter(self.admin)
         self.client.post(reverse("etablissement_nouveau"), {
-            "nom": "Nouveau", "code": "nouveau", "type": "college", "heure_debut": "07:00", "heure_fin": "17:00"})
+            "nom": "Nouveau", "code": "nouveau", "type": "college", "heure_debut": "07:00", "heure_fin": "17:00",
+            "dir-choix": "existant", "dir-existant": self.direction.pk})
         self.assertTrue(self.lycee.__class__.objects.filter(code="nouveau").exists())
 
 
@@ -362,7 +363,7 @@ class Suggestions(BaseTest):
         self.assertNotIn("BTS 1", self.titres("bts"))
 
     def test_reserve_au_suivi(self):
-        self.connecter(self.enseignant)
+        self.connecter(self.sans_role)
         self.assertEqual(self.client.get(reverse("suggestions"), {"q": "ko"}).status_code, 403)
 
     def test_vide(self):
@@ -387,7 +388,7 @@ class PlanningEnseignant(BaseTest):
         rep = self.client.get(reverse("enseignants_tous"))
         self.assertContains(rep, "KOUAMÉ")
         self.assertNotContains(rep, "KONÉ")
-        self.connecter(self.enseignant)
+        self.connecter(self.sans_role)
         self.assertEqual(self.client.get(reverse("enseignants_tous")).status_code, 403)
 
     def test_semaine_complete_avec_resume(self):
@@ -422,7 +423,8 @@ class CreationRapide(BaseTest):
     def creer(self, **donnees):
         self.connecter(self.admin)
         base = {"nom": "Nouvelle école", "type": "college", "ville": "Yopougon", "heure_debut": "07:00",
-                "heure_fin": "17:00", "nb_salles": "3", "groupes": "1"}
+                "heure_fin": "17:00", "nb_salles": "3", "groupes": "1",
+                "dir-choix": "nouveau", "dir-prenoms": "Awa", "dir-nom": "Test"}
         return self.client.post(reverse("etablissement_nouveau"), base | donnees)
 
     def etab(self, nom="Nouvelle école"):
@@ -433,7 +435,8 @@ class CreationRapide(BaseTest):
         rep = self.creer(**{"college-niveaux": ["6e", "5e", "4e", "3e"], "groupes": "2",
                             "college-matieres": ["Français", "Mathématiques"]})
         e = self.etab()
-        self.assertRedirects(rep, reverse("etablissement", args=[e.code]))
+        self.assertEqual(rep.status_code, 200)
+        self.assertContains(rep, "est créé")
         self.assertEqual(sorted(e.classes.values_list("nom", flat=True)),
                          sorted(["6e 1", "6e 2", "5e 1", "5e 2", "4e 1", "4e 2", "3e 1", "3e 2"]))
         self.assertEqual(list(e.matieres.values_list("nom", flat=True)), ["Français", "Mathématiques"])

@@ -3,7 +3,7 @@
     python manage.py migrate
     python manage.py donnees_demo
 
-Comptes créés : demo-admin, demo-direction, demo-inspecteur, demo-enseignant. Leur mot de passe n'est jamais
+Comptes créés : demo-admin, demo-direction (lycée), demo-direction-bts (institut), demo-inspecteur. Leur mot de passe n'est jamais
 écrit dans le code : il est lu dans HORARIA_DEMO_MDP ou tiré au hasard et affiché une seule fois.
 L'emploi du temps est placé automatiquement en passant par les mêmes contrôles que la saisie à la main.
 """
@@ -84,7 +84,7 @@ class Command(BaseCommand):
             places = self.remplir(lycee, LYCEE, profs) + self.remplir(ispa, BTS, profs)
             self.pointages(lycee, places)
             self.pointages(ispa, places)
-            self.comptes(mdp, lycee, ispa, profs["MEN-10231"])
+            self.comptes(mdp, lycee, ispa)
             self.absence_du_jour(lycee)
         n = Seance.objects.count()
         self.stdout.write(self.style.SUCCESS(f"Démonstration prête : 2 établissements, {n} séances par semaine, "
@@ -172,12 +172,12 @@ class Command(BaseCommand):
             services.pointer(seance, jour, Pointage.ABSENT, None, "Maladie (prévenu par téléphone à 7 h 10)")
 
     @staticmethod
-    def comptes(mdp, lycee, ispa, enseignant):
+    def comptes(mdp, lycee, ispa):
         User = get_user_model()
         User.objects.create_superuser("demo-admin", password=mdp, first_name="Équipe", last_name="Horaria")
         d = User.objects.create_user("demo-direction", password=mdp, first_name="Clarisse", last_name="Ahoua")
         Profil.objects.create(user=d, role=Profil.DIRECTION).etablissements.add(lycee)
+        d2 = User.objects.create_user("demo-direction-bts", password=mdp, first_name="Serge", last_name="Yao")
+        Profil.objects.create(user=d2, role=Profil.DIRECTION).etablissements.add(ispa)
         i = User.objects.create_user("demo-inspecteur", password=mdp, first_name="Bernard", last_name="Kacou")
-        Profil.objects.create(user=i, role=Profil.INSPECTEUR).etablissements.add(lycee, ispa)
-        e = User.objects.create_user("demo-enseignant", password=mdp, first_name=enseignant.prenoms, last_name=enseignant.nom)
-        Profil.objects.create(user=e, role=Profil.ENSEIGNANT, enseignant=enseignant)
+        Profil.objects.create(user=i, role=Profil.INSPECTEUR)  # l'inspection voit tous les établissements

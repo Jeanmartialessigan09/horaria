@@ -12,14 +12,10 @@
   <div class="dedans">
     <a class="logo" href="{% url 'accueil' %}">{% include "logo.svg" %} Horaria</a>
     <nav aria-label="Menu principal">
-      {% if je_suis_enseignant %}
-        {% if mon_enseignant %}<a class="{% if url == 'enseignant_grille' %}actif{% endif %}" href="{% url 'enseignant_grille' mon_enseignant.pk %}">Mon emploi du temps</a>{% endif %}
-      {% else %}
         <a class="{% if url == 'accueil' %}actif{% endif %}" href="{% url 'accueil' %}">Établissements</a>
         {% if je_peux_suivre %}<a class="{% if url == 'maintenant' %}actif{% endif %}" href="{% url 'maintenant' %}">Où sont-ils maintenant ?</a>
         <a class="{% if url == 'enseignants_tous' or url == 'enseignant_grille' %}actif{% endif %}" href="{% url 'enseignants_tous' %}">Enseignants</a>{% endif %}
         {% if je_suis_admin %}<a href="{% url 'admin:index' %}">Comptes</a>{% endif %}
-      {% endif %}
     </nav>
     {% if je_peux_suivre %}
     <form class="recherche-globale" method="get" action="{% url 'enseignants_tous' %}" role="search">
@@ -30,6 +26,7 @@
     {% endif %}
     <div class="moi">
       <span>{{ user.get_full_name|default:user.username }} · {{ mon_role }}</span>
+      <a class="lien-mdp" href="{% url 'mot_de_passe' %}">Mot de passe</a>
       <form method="post" action="{% url 'deconnexion' %}">{% csrf_token %}<button type="submit">Se déconnecter</button></form>
     </div>
   </div>

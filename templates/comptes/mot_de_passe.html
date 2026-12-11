@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titre %}Changer mon mot de passe{% endblock %}
+{% block h1 %}Changer mon mot de passe{% endblock %}
+{% block contenu %}
+<form method="post" class="carte formulaire" novalidate style="max-width:520px">{% csrf_token %}
+  {% for champ in form %}
+  <div class="champ">
+    <label for="{{ champ.id_for_label }}">{{ champ.label }}</label>{{ champ }}
+    {% if champ.name == "new_password1" %}<div class="aide">Au moins 8 caractères, pas seulement des chiffres, pas trop proche de votre nom.</div>{% endif %}
+    {% for e in champ.errors %}<p class="erreur">{{ e }}</p>{% endfor %}
+  </div>
+  {% endfor %}
+  <div class="actions">
+    <button class="btn principal" type="submit">Enregistrer le nouveau mot de passe</button>
+    <a class="btn" href="{% url 'accueil' %}">Annuler</a>
+  </div>
+</form>
+{% endblock %}

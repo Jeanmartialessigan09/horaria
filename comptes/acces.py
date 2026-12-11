@@ -2,8 +2,8 @@
 
 - Administrateur de la plateforme (superutilisateur) : tout.
 - Direction : voit et gère ses établissements.
-- Inspection : voit les établissements qu'elle suit, sans rien modifier.
-- Enseignant : voit son propre emploi du temps, dans tous ses établissements.
+- Inspection : voit tous les établissements (même ceux créés après elle), sans rien modifier.
+Il n'y a pas de compte enseignant.
 """
 from functools import wraps
 
@@ -41,11 +41,11 @@ def etablissements_visibles(user):
     p = profil(user)
     if not p:
         return Etablissement.objects.none()
-    if p.role == Profil.ENSEIGNANT:
-        if not p.enseignant_id:
-            return Etablissement.objects.none()
-        return p.enseignant.etablissements.all()
-    return p.etablissements.all()
+    if p.role == Profil.INSPECTEUR:
+        return Etablissement.objects.all()
+    if p.role == Profil.DIRECTION:
+        return p.etablissements.all()
+    return Etablissement.objects.none()
 
 
 def peut_gerer(user, etablissement):
@@ -56,7 +56,7 @@ def peut_gerer(user, etablissement):
 
 
 def peut_suivre(user):
-    """Accès aux tableaux de suivi (où sont-ils, heures faites) : tout le monde sauf les enseignants."""
+    """Accès aux tableaux de suivi (où sont-ils, enseignants, heures faites)."""
     return role(user) in ("admin", Profil.DIRECTION, Profil.INSPECTEUR)
 
 
