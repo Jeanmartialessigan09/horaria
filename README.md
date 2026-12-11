@@ -64,6 +64,8 @@ python manage.py donnees_demo
 python manage.py runserver
 ```
 
+Sous Windows, une fois l'installation faite, un double-clic suffit : `lancer-demo.bat` prépare la démonstration si besoin et ouvre le navigateur ; `montrer-sur-telephone.bat` affiche une adresse à ouvrir depuis un téléphone connecté au même Wi-Fi.
+
 La commande `donnees_demo` crée un lycée et un institut de BTS qui partagent des enseignants, place automatiquement tout l'emploi du temps en passant par les mêmes contrôles que la saisie à la main, puis ajoute quatre semaines de pointages. Elle crée les comptes `demo-admin`, `demo-direction`, `demo-inspecteur` et `demo-enseignant` ; leur mot de passe est lu dans `HORARIA_DEMO_MDP` ou tiré au hasard et affiché une seule fois. Elle refuse de tourner sur une base qui contient déjà des données.
 
 ## Méthode de travail
