@@ -211,8 +211,8 @@ class Pages(BaseTest):
     def test_saisie_d_une_seance_par_le_formulaire(self):
         self.connecter(self.direction)
         url = reverse("seance_nouvelle", args=[self.lycee.code]) + f"?classe={self.tle.pk}"
-        rep = self.client.post(url, {"charge": self.c_tle_maths.pk, "jour": 2, "debut": "08:00", "fin": "10:00",
-                                     "salle": self.s1.pk})
+        rep = self.client.post(url, {"enseignant": self.prof.pk, "classe": self.tle.pk, "matiere": self.maths.pk,
+                                     "jour": 2, "debut": "08:00", "fin": "10:00", "salle": self.s1.pk})
         self.assertRedirects(rep, reverse("classe_grille", args=[self.lycee.code, self.tle.pk]))
         self.assertEqual(Seance.objects.get().salle, self.s1)
 
@@ -220,8 +220,9 @@ class Pages(BaseTest):
         self.seance(self.c_bts, 2, (8, 0), (10, 0))
         self.connecter(self.direction)
         rep = self.client.post(reverse("seance_nouvelle", args=[self.lycee.code]),
-                               {"charge": self.c_tle_maths.pk, "jour": 2, "debut": "09:00", "fin": "11:00"})
-        self.assertContains(rep, "Séance non enregistrée")
+                               {"enseignant": self.prof.pk, "classe": self.tle.pk, "matiere": self.maths.pk,
+                                "jour": 2, "debut": "09:00", "fin": "11:00"})
+        self.assertContains(rep, "Cours non enregistré")
         self.assertContains(rep, "dans un autre établissement")
         self.assertEqual(Seance.objects.count(), 1)
 
@@ -496,3 +497,171 @@ class CreationRapide(BaseTest):
         self.assertContains(rep, "Grande école, université ou BTS")
         self.assertContains(rep, "IDA (informatique")
         self.assertContains(rep, "CM2")
+
+
+class SaisieSimple(BaseTest):
+    """Remplir la semaine d'un enseignant directement : enseignant, classe, matière, jour, heures. Sans « service »."""
+
+    def ajouter(self, depuis="enseignant", **donnees):
+        base = {"enseignant": self.prof2.pk, "classe": self.tle.pk, "matiere": self.maths.pk, "jour": 3,
+                "debut": "08:00", "fin": "10:00"}
+        url = reverse("seance_nouvelle", args=[self.lycee.code]) + f"?depuis={depuis}"
+        return self.client.post(url, base | donnees)
+
+    def test_ajout_depuis_la_semaine_de_l_enseignant_sans_service_prealable(self):
+        self.connecter(self.direction)
+        self.assertFalse(Charge.objects.filter(enseignant=self.prof2, matiere=self.maths).exists())
+        rep = self.ajouter()
+        self.assertRedirects(rep, reverse("enseignant_grille", args=[self.prof2.pk]))
+        charge = Charge.objects.get(enseignant=self.prof2, classe=self.tle, matiere=self.maths)
+        self.assertEqual(charge.heures_hebdo, Decimal(2))
+        self.ajouter(jour=4, debut="14:00", fin="15:30")
+        charge.refresh_from_db()
+        self.assertEqual((charge.seances.count(), charge.heures_hebdo), (2, Decimal("3.5")))
+        rep = self.client.get(reverse("enseignant_grille", args=[self.prof2.pk]))
+        self.assertContains(rep, "Ajouter un cours")
+        self.assertContains(rep, "Cliquez sur une case vide")
+
+    def test_service_existant_complete_sans_changer_les_heures_dues(self):
+        """KOUAMÉ doit 4 h de maths en Tle C : placer 2 h n'augmente pas les heures dues."""
+        self.connecter(self.direction)
+        self.ajouter(enseignant=self.prof.pk)
+        self.c_tle_maths.refresh_from_db()
+        self.assertEqual(self.c_tle_maths.heures_hebdo, Decimal(4))
+        self.assertEqual(self.c_tle_maths.seances.count(), 1)
+
+    def test_conflits_toujours_controles(self):
+        self.seance(self.c_bts, 3, (8, 0), (10, 0))  # KOUAMÉ est au BTS mercredi 8 h
+        self.connecter(self.direction)
+        rep = self.ajouter(enseignant=self.prof.pk, debut="09:00", fin="11:00")
+        self.assertContains(rep, "dans un autre établissement")
+        self.assertEqual(Seance.objects.count(), 1)
+
+    def test_conflit_sans_service_cree_pour_rien(self):
+        self.seance(self.c_tle_pc, 3, (8, 0), (10, 0))  # la Tle C a déjà cours
+        self.connecter(self.direction)
+        rep = self.ajouter(matiere=self.pc.pk, enseignant=self.prof.pk)
+        self.assertContains(rep, "Cours non enregistré")
+        self.assertFalse(Charge.objects.filter(enseignant=self.prof, matiere=self.pc).exists())
+
+    def test_jour_et_heure_preremplis_par_le_clic(self):
+        self.connecter(self.direction)
+        rep = self.client.get(reverse("seance_nouvelle", args=[self.lycee.code]),
+                              {"depuis": "enseignant", "enseignant": self.prof.pk, "jour": 2, "debut": "09:30"})
+        self.assertEqual(rep.context["form"]["jour"].value(), "2")
+        self.assertEqual(str(rep.context["form"]["fin"].value()), "10:30:00")
+        self.assertContains(rep, "Ajouter ce cours")
+
+    def test_modifier_un_cours_change_de_classe(self):
+        self.connecter(self.direction)
+        self.ajouter()
+        s = Seance.objects.get()
+        url = reverse("seance_modifier", args=[self.lycee.code, s.pk]) + "?depuis=enseignant"
+        rep = self.client.post(url, {"enseignant": self.prof2.pk, "classe": self.seconde.pk, "matiere": self.maths.pk,
+                                     "jour": 3, "debut": "08:00", "fin": "10:00"})
+        self.assertRedirects(rep, reverse("enseignant_grille", args=[self.prof2.pk]))
+        s.refresh_from_db()
+        self.assertEqual(s.charge.classe, self.seconde)
+        # Le service de la Tle C, devenu vide, a disparu
+        self.assertFalse(Charge.objects.filter(enseignant=self.prof2, classe=self.tle, matiere=self.maths).exists())
+
+    def test_supprimer_un_cours(self):
+        self.connecter(self.direction)
+        self.ajouter()
+        self.ajouter(jour=4)
+        s1, s2 = Seance.objects.order_by("jour")
+        rep = self.client.post(reverse("seance_supprimer", args=[self.lycee.code, s1.pk]), {"depuis": "enseignant"})
+        self.assertRedirects(rep, reverse("enseignant_grille", args=[self.prof2.pk]))
+        charge = Charge.objects.get(enseignant=self.prof2, classe=self.tle, matiere=self.maths)
+        self.assertEqual(charge.heures_hebdo, Decimal(2))
+        self.client.post(reverse("seance_supprimer", args=[self.lycee.code, s2.pk]))
+        self.assertFalse(Charge.objects.filter(pk=charge.pk).exists())
+
+    def test_clic_sur_un_cours_de_la_semaine_ouvre_sa_modification(self):
+        s = self.seance(self.c_tle_maths, 1, (8, 0), (10, 0))
+        b = self.seance(self.c_bts, 2, (8, 0), (10, 0))
+        self.connecter(self.direction)
+        rep = self.client.get(reverse("enseignant_grille", args=[self.prof.pk]))
+        self.assertContains(rep, reverse("seance_modifier", args=[self.lycee.code, s.pk]) + "?depuis=enseignant")
+        self.assertNotContains(rep, reverse("seance_modifier", args=[self.bts.code, b.pk]))
+
+    def test_inspection_ne_peut_pas_ajouter(self):
+        self.connecter(self.inspecteur)
+        rep = self.client.get(reverse("enseignant_grille", args=[self.prof.pk]))
+        self.assertNotContains(rep, "Ajouter un cours")
+        self.assertEqual(self.ajouter().status_code, 403)
+        self.assertFalse(Seance.objects.exists())
+
+    def test_matiere_ou_enseignant_d_un_autre_etablissement_refuses(self):
+        self.connecter(self.direction)
+        rep = self.ajouter(matiere=self.maths_b.pk)
+        self.assertEqual(rep.status_code, 200)
+        from .models import Enseignant
+        etranger = Enseignant.objects.create(matricule="X-9", nom="X", prenoms="Y")
+        etranger.etablissements.add(self.bts)
+        self.ajouter(enseignant=etranger.pk)
+        self.assertFalse(Seance.objects.exists())
+
+    def test_nouvel_enseignant_amene_sur_sa_semaine(self):
+        from .models import Enseignant
+        self.connecter(self.direction)
+        rep = self.client.post(reverse("enseignant_nouveau", args=[self.lycee.code]),
+                               {"matricule": "n-5", "nom": "BAMBA", "prenoms": "Awa"})
+        ens = Enseignant.objects.get(matricule="N-5")
+        self.assertRedirects(rep, reverse("enseignant_grille", args=[ens.pk]))
+
+
+class GestionEnseignants(BaseTest):
+    def test_modifier_la_fiche(self):
+        self.connecter(self.direction)
+        rep = self.client.post(reverse("enseignant_modifier", args=[self.lycee.code, self.prof2.pk]),
+                               {"matricule": "M-2", "nom": "KONÉ", "prenoms": "Mariam Awa", "telephone": "0707"})
+        self.assertRedirects(rep, reverse("enseignant_grille", args=[self.prof2.pk]))
+        self.prof2.refresh_from_db()
+        self.assertEqual(self.prof2.prenoms, "Mariam Awa")
+
+    def test_retirer_un_enseignant_de_son_seul_etablissement(self):
+        from .models import Enseignant
+        self.seance(self.c_tle_pc, 1, (8, 0), (10, 0))
+        self.connecter(self.direction)
+        rep = self.client.post(reverse("enseignant_retirer", args=[self.lycee.code, self.prof2.pk]))
+        self.assertRedirects(rep, reverse("enseignants", args=[self.lycee.code]))
+        self.assertFalse(Enseignant.objects.filter(pk=self.prof2.pk).exists())
+        self.assertFalse(Seance.objects.exists())
+
+    def test_retirer_un_enseignant_partage_garde_ses_autres_cours(self):
+        self.seance(self.c_tle_maths, 1, (8, 0), (10, 0))
+        b = self.seance(self.c_bts, 2, (8, 0), (10, 0))
+        self.connecter(self.direction)
+        self.client.post(reverse("enseignant_retirer", args=[self.lycee.code, self.prof.pk]))
+        self.prof.refresh_from_db()
+        self.assertEqual(list(self.prof.etablissements.all()), [self.bts])
+        self.assertEqual(list(Seance.objects.all()), [b])
+
+    def test_retirer_garde_l_historique_des_pointages(self):
+        from .models import Enseignant
+        s = self.seance(self.c_tle_pc, 1, (8, 0), (10, 0))
+        services.pointer(s, LUNDI, Pointage.FAIT, None)
+        self.connecter(self.direction)
+        self.client.post(reverse("enseignant_retirer", args=[self.lycee.code, self.prof2.pk]))
+        self.assertTrue(Enseignant.objects.filter(pk=self.prof2.pk).exists())
+        self.assertEqual(Pointage.objects.count(), 1)
+
+    def test_retirer_reserve_a_la_direction_de_l_etablissement(self):
+        self.connecter(self.direction_b)
+        rep = self.client.post(reverse("enseignant_retirer", args=[self.lycee.code, self.prof2.pk]))
+        self.assertEqual(rep.status_code, 404)
+        self.connecter(self.inspecteur)
+        self.assertEqual(self.client.post(reverse("enseignant_retirer", args=[self.lycee.code, self.prof2.pk])).status_code, 403)
+        self.connecter(self.direction)
+        self.assertEqual(self.client.get(reverse("enseignant_retirer", args=[self.lycee.code, self.prof2.pk])).status_code, 405)
+        self.assertTrue(self.prof2.etablissements.filter(pk=self.lycee.pk).exists())
+
+
+class ListeEnseignants(BaseTest):
+    def test_nombre_d_etablissements_de_chaque_enseignant(self):
+        self.connecter(self.direction)
+        rep = self.client.get(reverse("enseignants", args=[self.lycee.code]))
+        nb = {e.pk: e.nb_etabs for e in rep.context["objets"]}
+        self.assertEqual(nb, {self.prof.pk: 2, self.prof2.pk: 1})
+        self.assertContains(rep, "2 établissements")

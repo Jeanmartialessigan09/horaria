@@ -115,23 +115,26 @@ class ChargeForm(forms.ModelForm):
         self.fields["enseignant"].queryset = etablissement.enseignants.all()
 
 
-class SeanceForm(forms.Form):
-    charge = forms.ModelChoiceField(queryset=Charge.objects.none(), label="Cours",
-                                    help_text="Matière, classe et enseignant (voir « Services »).")
-    jour = forms.TypedChoiceField(coerce=int)
+class CoursForm(forms.Form):
+    """Un cours de la semaine : qui, avec quelle classe, quelle matière, quand et où. Rien d'autre à saisir avant."""
+    enseignant = forms.ModelChoiceField(queryset=Enseignant.objects.none(), label="Enseignant")
+    classe = forms.ModelChoiceField(queryset=Classe.objects.none(), label="Classe")
+    matiere = forms.ModelChoiceField(queryset=Matiere.objects.none(), label="Matière")
+    jour = forms.TypedChoiceField(coerce=int, label="Jour")
     debut = forms.TimeField(label="Début", widget=HEURE)
     fin = forms.TimeField(label="Fin", widget=HEURE)
-    salle = forms.ModelChoiceField(queryset=Salle.objects.none(), required=False)
+    salle = forms.ModelChoiceField(queryset=Salle.objects.none(), required=False, label="Salle",
+                                   empty_label="— Pas de salle précise —")
 
-    def __init__(self, *args, etablissement, classe=None, **kwargs):
+    def __init__(self, *args, etablissement, **kwargs):
         super().__init__(*args, **kwargs)
-        charges = Charge.objects.filter(classe__etablissement=etablissement).select_related("classe", "matiere", "enseignant")
-        if classe:
-            charges = charges.filter(classe=classe)
-        self.fields["charge"].queryset = charges
-        self.fields["charge"].label_from_instance = lambda c: f"{c.classe} · {c.matiere} · {c.enseignant}"
+        self.fields["enseignant"].queryset = etablissement.enseignants.all()
+        self.fields["classe"].queryset = etablissement.classes.all()
+        self.fields["matiere"].queryset = etablissement.matieres.all()
         self.fields["jour"].choices = etablissement.jours
         self.fields["salle"].queryset = etablissement.salles.all()
+        for nom in ("enseignant", "classe", "matiere"):
+            self.fields[nom].empty_label = "— Choisir —"
 
 
 class PointageForm(forms.Form):

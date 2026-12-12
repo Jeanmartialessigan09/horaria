@@ -1,6 +1,7 @@
 """Règles du planning. Les vues ne créent jamais une séance ou un pointage elles-mêmes : elles passent par ici."""
 from collections import defaultdict
 from datetime import timedelta
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -202,3 +203,63 @@ def situation(enseignant, moment, visibles):
         "absent_aujourdhui": Pointage.objects.filter(enseignant=enseignant, date=local.date(), statut=Pointage.ABSENT,
                                                      etablissement_id__in=visibles).exists(),
     }
+
+
+# ------------------------------------------------------------------ saisie simple d'un cours
+def _heures(minutes_):
+    """Minutes → heures arrondies vers le bas au dixième (au moins 0,5 h), pour le champ heures_hebdo."""
+    return max(Decimal("0.5"), Decimal(int(minutes_) // 6) / 10)
+
+
+def _ajuster_apres_retrait(charge, duree):
+    """Un cours a été retiré d'un service : le service disparaît s'il n'a plus de séance, sinon ses heures dues
+    baissent d'autant (sans descendre sous les heures déjà placées)."""
+    if not charge.seances.exists():
+        charge.delete()
+        return
+    charge.heures_hebdo = max(_heures(charge.minutes_dues - duree), _heures(charge.minutes_planifiees))
+    charge.save(update_fields=["heures_hebdo"])
+
+
+@transaction.atomic
+def enregistrer_cours(enseignant, classe, matiere, jour, debut, fin, salle=None, seance=None):
+    """Saisie simple : on donne l'enseignant, la classe, la matière et le créneau. Le « service » (qui enseigne
+    quoi à quelle classe) est créé ou complété tout seul. Mêmes contrôles de conflits que enregistrer_seance."""
+    etab = classe.etablissement
+    if matiere.etablissement_id != etab.pk:
+        raise ValidationError("Cette matière appartient à un autre établissement.")
+    if not enseignant.etablissements.filter(pk=etab.pk).exists():
+        raise ValidationError("Cet enseignant n'est pas rattaché à cet établissement.")
+    ancienne, ancienne_duree = (seance.charge, seance.duree) if seance else (None, 0)
+    duree = minutes(fin) - minutes(debut)
+    charge, _ = Charge.objects.get_or_create(classe=classe, matiere=matiere, enseignant=enseignant,
+                                             defaults={"heures_hebdo": _heures(max(duree, 30))})
+    seance = enregistrer_seance(charge, jour, debut, fin, salle, seance=seance)
+    if charge.minutes_dues < charge.minutes_planifiees:
+        charge.heures_hebdo = _heures(charge.minutes_planifiees)
+        charge.save(update_fields=["heures_hebdo"])
+    if ancienne and ancienne.pk != charge.pk:
+        _ajuster_apres_retrait(ancienne, ancienne_duree)
+    return seance
+
+
+@transaction.atomic
+def supprimer_cours(seance):
+    charge, duree = seance.charge, seance.duree
+    seance.delete()
+    _ajuster_apres_retrait(charge, duree)
+
+
+@transaction.atomic
+def retirer_enseignant(enseignant, etab):
+    """Retire un enseignant d'un établissement : ses cours et services y sont supprimés (les pointages déjà faits
+    restent). S'il n'est plus dans aucun établissement et n'a aucun pointage, sa fiche est supprimée.
+    Renvoie (nombre de cours retirés, fiche supprimée ?)."""
+    charges = Charge.objects.filter(enseignant=enseignant, classe__etablissement=etab)
+    n = Seance.objects.filter(charge__in=charges).count()
+    charges.delete()
+    enseignant.etablissements.remove(etab)
+    if not enseignant.etablissements.exists() and not enseignant.pointages.exists() and not enseignant.charges.exists():
+        enseignant.delete()
+        return n, True
+    return n, False

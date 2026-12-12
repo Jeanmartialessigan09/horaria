@@ -1,28 +1,57 @@
 {% extends "base.html" %}
-{% block titre %}{% if seance %}Modifier la séance{% else %}Nouvelle séance{% endif %}{% endblock %}
-{% block h1 %}{% if seance %}Modifier la séance{% else %}Nouvelle séance{% endif %}{% if classe %} · {{ classe }}{% endif %}{% endblock %}
+{% block titre %}{% if seance %}Modifier le cours{% else %}Ajouter un cours{% endif %}{% endblock %}
+{% block surtitre %}<div class="surtitre">{{ etab.nom }}</div>{% endblock %}
+{% block h1 %}{% if seance %}Modifier le cours{% else %}Ajouter un cours{% endif %}{% endblock %}
 {% block contenu %}
-<div class="carte formulaire">
+<div class="carte formulaire cours">
+  {% if vide %}
+  <div class="alerte-texte" style="margin-bottom:14px">Pour ajouter un cours, il faut d'abord au moins un enseignant, une classe et une matière dans cet établissement.
+    <div class="actions" style="margin-top:8px">
+      <a class="btn petit" href="{% url 'enseignant_nouveau' etab.code %}">+ Enseignant</a>
+      <a class="btn petit" href="{% url 'classe_nouvelle' etab.code %}">+ Classe</a>
+      <a class="btn petit" href="{% url 'matiere_nouvelle' etab.code %}">+ Matière</a>
+    </div>
+  </div>
+  {% endif %}
   <form method="post" novalidate>{% csrf_token %}
     {% if form.non_field_errors %}
-      <div class="encadre-erreurs" role="alert"><b>Séance non enregistrée :</b>{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>
+      <div class="encadre-erreurs" role="alert"><b>Cours non enregistré :</b>{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>
     {% endif %}
-    {% with f=form.charge %}<div class="champ"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}<div class="aide">{{ f.help_text }}</div>{% for e in f.errors %}<p class="erreur">{{ e }}</p>{% endfor %}</div>{% endwith %}
     <div class="ligne-champs">
-      {% for f in form %}{% if f.name != "charge" %}
+      {% for f in form %}{% if f.name == "enseignant" or f.name == "classe" or f.name == "matiere" %}
       <div class="champ"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<p class="erreur">{{ e }}</p>{% endfor %}</div>
       {% endif %}{% endfor %}
     </div>
-    <p class="discret" style="font-size:.85rem">Horaria refuse la séance si l'enseignant a déjà cours au même moment (y compris dans un autre établissement), si la classe a déjà cours, ou si la salle est occupée.</p>
+    <div class="ligne-champs">
+      {% for f in form %}{% if f.name == "jour" or f.name == "debut" or f.name == "fin" or f.name == "salle" %}
+      <div class="champ"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<p class="erreur">{{ e }}</p>{% endfor %}</div>
+      {% endif %}{% endfor %}
+    </div>
+    <p class="discret" style="font-size:.85rem">Horaria refuse le cours si l'enseignant a déjà cours au même moment (même dans un autre établissement), si la classe a déjà cours, ou si la salle est occupée.</p>
     <div class="actions">
-      <button class="btn principal" type="submit">Enregistrer</button>
+      <button class="btn principal" type="submit">{% if seance %}Enregistrer les changements{% else %}Ajouter ce cours{% endif %}</button>
       <a class="btn" href="{{ retour }}">Annuler</a>
     </div>
   </form>
   {% if seance %}
-  <form method="post" action="{% url 'seance_supprimer' etab.code seance.pk %}" style="margin-top:18px;border-top:1px solid var(--border-subtle);padding-top:14px" onsubmit="return confirm('Retirer cette séance de l\'emploi du temps ?')">{% csrf_token %}
-    <button class="btn danger" type="submit">Retirer cette séance</button>
+  <form method="post" action="{% url 'seance_supprimer' etab.code seance.pk %}" class="zone-suppression" onsubmit="return confirm('Supprimer ce cours de l\'emploi du temps ?')">{% csrf_token %}
+    <input type="hidden" name="depuis" value="{{ depuis }}">
+    <button class="btn danger" type="submit">🗑 Supprimer ce cours</button>
   </form>
   {% endif %}
 </div>
+<script>
+  // Fin proposée une heure après le début, tant qu'on ne l'a pas changée soi-même
+  (function () {
+    const debut = document.getElementById("id_debut"), fin = document.getElementById("id_fin");
+    if (!debut || !fin) return;
+    let finTouchee = !!fin.value && {{ seance|yesno:"true,false" }};
+    fin.addEventListener("input", () => { finTouchee = true; });
+    debut.addEventListener("change", () => {
+      if (finTouchee || !debut.value) return;
+      const [h, m] = debut.value.split(":").map(Number), t = h * 60 + m + 60;
+      fin.value = `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+    });
+  })();
+</script>
 {% endblock %}

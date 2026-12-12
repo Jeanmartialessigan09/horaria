@@ -1,0 +1,4 @@
+{% load horaria %}<{% if lien %}a href="{{ lien }}"{% else %}div{% endif %} class="bloc c-{{ b.couleur }}{% if b.court %} court{% endif %}" style="top:{{ b.haut|pct }};height:{{ b.hauteur|pct }}" title="{{ s.charge.matiere }} · {{ s.charge.classe }} · {{ s.charge.enseignant }}{% if s.salle %} · {{ s.salle.libelle }}{% endif %}">
+          <span class="h">{{ s.debut|time:"H:i" }}–{{ s.fin|time:"H:i" }}</span>
+          <b>{{ s.charge.matiere }}</b> <span class="detail">{{ b.detail }}{% if not etab %}<br><span class="h">{{ s.charge.classe.etablissement }}</span>{% endif %}</span>
+        </{% if lien %}a{% else %}div{% endif %}>

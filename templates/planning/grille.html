@@ -1,8 +1,12 @@
-{% extends "base.html" %}{% load horaria %}
+{% extends "base.html" %}{% load horaria static %}
 {% block titre %}{{ titre }}{% endblock %}
 {% block h1 %}{{ titre }}{% if sous_titre %}<div class="discret" style="font-size:.9rem;font-weight:400;margin-top:4px">{{ sous_titre }}</div>{% endif %}{% endblock %}
 {% block actions %}
-  {% if classe and peut_gerer %}<a class="btn principal" href="{% url 'seance_nouvelle' etab.code %}?classe={{ classe.pk }}">+ Ajouter une séance</a>{% endif %}
+  {% if classe and peut_gerer %}<a class="btn principal" href="{{ ajout }}">+ Ajouter un cours</a>{% endif %}
+  {% if enseignant %}{% for e in geres %}
+    <a class="btn principal" href="{% url 'seance_nouvelle' e.code %}?depuis=enseignant&enseignant={{ enseignant.pk }}">+ Ajouter un cours{% if geres|length > 1 %} · {{ e.nom }}{% endif %}</a>
+  {% endfor %}
+  {% if geres %}<a class="btn" href="{% url 'enseignant_modifier' geres.0.code enseignant.pk %}">✎ Modifier sa fiche</a>{% endif %}{% endif %}
   {% if peut_gerer and modifier %}<a class="btn" href="{{ modifier }}">✎ Modifier</a>{% endif %}
   <button class="btn" type="button" onclick="window.print()">🖨 Imprimer</button>
 {% endblock %}
@@ -26,19 +30,20 @@
 {% endwith %}{% endif %}
 
 {% if plusieurs_etabs %}<p class="discret pas-imprime" style="margin-top:0">Cet enseignant travaille dans plusieurs établissements : tous ses cours de la semaine sont réunis ici.{% if etabs_caches %} Les cours dans un établissement que vous ne suivez pas apparaissent seulement comme « Occupé ».{% endif %}</p>{% endif %}
-<p class="discret pas-imprime aide-clic">
-  {% if mode == "classe" and peut_gerer %}👆 Cliquez sur un cours pour le modifier ou le retirer.
+<p class="pas-imprime aide-clic{% if ajout %} consigne{% endif %}">
+  {% if mode == "classe" and peut_gerer %}👆 Cliquez sur une case vide pour ajouter un cours à cette heure-là, ou sur un cours pour le modifier ou le supprimer.
+  {% elif mode == "enseignant" and geres %}👆 {% if not total %}<b>Sa semaine est vide.</b> {% endif %}{% if ajout %}Cliquez sur une case vide pour lui ajouter un cours à cette heure-là{% else %}Cliquez sur « + Ajouter un cours » pour lui ajouter un cours{% endif %}, ou sur un de ses cours pour le modifier ou le supprimer.
   {% elif mode == "classe" and je_peux_suivre %}👆 Cliquez sur un cours pour voir toute la semaine de l'enseignant.
   {% elif mode == "salle" or mode == "enseignant" %}👆 Cliquez sur un cours pour ouvrir l'emploi du temps de la classe.{% endif %}
 </p>
 
 <div class="{% if charges or enseignant %}deux-colonnes{% endif %}">
-  <div class="semaine" style="--jours:{{ grille.colonnes|length }};--hauteur:{{ grille.hauteur_px|floatformat:'0' }}px;--pas:66px" role="table" aria-label="Emploi du temps de la semaine">
+  <div class="semaine{% if ajout %} ajoutable{% endif %}" data-debut="{{ grille.debut_min }}" data-etendue="{{ grille.etendue }}" data-ajout="{{ ajout }}" style="--jours:{{ grille.colonnes|length }};--hauteur:{{ grille.hauteur_px|floatformat:'0' }}px;--pas:66px" role="table" aria-label="Emploi du temps de la semaine">
     <div class="tete coin"></div>
     {% for c in grille.colonnes %}<div class="tete" role="columnheader">{{ c.nom }}</div>{% endfor %}
     <div class="heures" aria-hidden="true">{% for h in grille.heures %}<span style="top:{{ h.haut|pct }}">{{ h.texte }}</span>{% endfor %}</div>
     {% for c in grille.colonnes %}
-    <div class="jour" role="cell" aria-label="{{ c.nom }}">
+    <div class="jour" role="cell" aria-label="{{ c.nom }}" data-jour="{{ c.numero }}">
       {% for b in c.blocs %}{% with s=b.seance %}
         {% if b.cache %}
         <div class="bloc cache" style="top:{{ b.haut|pct }};height:{{ b.hauteur|pct }}"><span class="h">{{ s.debut|time:"H:i" }}–{{ s.fin|time:"H:i" }}</span><br>Occupé (autre établissement)</div>
@@ -46,11 +51,11 @@
         {% if mode == "classe" and peut_gerer %}{% url 'seance_modifier' etab.code s.pk as lien %}
         {% elif mode == "classe" and je_peux_suivre %}{% url 'enseignant_grille' s.charge.enseignant_id as lien %}
         {% elif mode == "salle" %}{% url 'classe_grille' etab.code s.charge.classe_id as lien %}
+        {% elif mode == "enseignant" and s.charge.classe.etablissement_id in geres_ids %}{% url 'seance_modifier' s.charge.classe.etablissement.code s.pk as lien_modif %}{% with lien=lien_modif|add:"?depuis=enseignant" %}{% include "planning/_bloc.html" %}{% endwith %}
         {% elif mode == "enseignant" %}{% url 'classe_grille' s.charge.classe.etablissement.code s.charge.classe_id as lien %}{% endif %}
-        <{% if lien %}a href="{{ lien }}"{% else %}div{% endif %} class="bloc c-{{ b.couleur }}{% if b.court %} court{% endif %}" style="top:{{ b.haut|pct }};height:{{ b.hauteur|pct }}" title="{{ s.charge.matiere }} · {{ s.charge.classe }} · {{ s.charge.enseignant }}{% if s.salle %} · {{ s.salle.libelle }}{% endif %}">
-          <span class="h">{{ s.debut|time:"H:i" }}–{{ s.fin|time:"H:i" }}</span>
-          <b>{{ s.charge.matiere }}</b> <span class="detail">{{ b.detail }}{% if not etab %}<br><span class="h">{{ s.charge.classe.etablissement }}</span>{% endif %}</span>
-        </{% if lien %}a{% else %}div{% endif %}>
+        {% if not mode == "enseignant" or s.charge.classe.etablissement_id not in geres_ids %}
+        {% include "planning/_bloc.html" %}
+        {% endif %}
         {% endif %}
       {% endwith %}{% endfor %}
     </div>
@@ -85,7 +90,13 @@
       <div class="absence"><span class="pastille danger">{{ a.date|date:"D j M" }}</span> {{ a.debut|time:"H:i" }} · {{ a.matiere }}, {{ a.classe }}{% if a.motif %} <span class="discret">— {{ a.motif }}</span>{% endif %}</div>
     {% empty %}<p class="discret" style="margin:0">Aucune absence pointée.</p>{% endfor %}
     {% if nb_absences > 10 %}<p class="discret">… et {{ nb_absences|add:"-10" }} autre(s).</p>{% endif %}
+    {% for e in geres %}
+    <form method="post" action="{% url 'enseignant_retirer' e.code enseignant.pk %}" class="zone-suppression pas-imprime" onsubmit="return confirm('Retirer {{ enseignant|escapejs }} de {{ e.nom|escapejs }} ? Tous ses cours dans cet établissement seront supprimés.')">{% csrf_token %}
+      <button class="btn petit danger" type="submit">🗑 Retirer de {{ e.nom }}</button>
+    </form>
+    {% endfor %}
   </aside>
   {% endif %}
 </div>
+{% if ajout %}<script src="{% static 'horaria/grille.js' %}" defer></script>{% endif %}
 {% endblock %}

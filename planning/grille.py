@@ -34,7 +34,7 @@ def construire(seances, debut=time(7, 0), fin=time(18, 0), samedi=False, titre_b
             })
         colonnes.append({"numero": numero, "nom": nom, "blocs": blocs})
     heures = [{"texte": f"{m // 60:02d}h", "haut": (m - d0) * 100 / etendue} for m in range(d0, d1, 60)]
-    return {"colonnes": colonnes, "heures": heures, "hauteur_px": etendue * 1.1}
+    return {"colonnes": colonnes, "heures": heures, "hauteur_px": etendue * 1.1, "debut_min": d0, "etendue": etendue}
 
 
 def _detail(s, titre_bloc):

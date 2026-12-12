@@ -263,6 +263,16 @@ legend { font-weight: 700; font-size: .88rem; margin-bottom: 8px; }
 .demarrage li.fait::marker { color: var(--ok); }
 .demarrage li.fait > b::after { content: " ✓"; color: var(--ok); }
 
+/* Grille modifiable */
+.semaine.ajoutable .jour { cursor: copy; }
+.semaine.ajoutable .jour:hover { background: rgba(15,118,110,.035); }
+.bulle-ajout { position: absolute; left: 4px; right: 4px; height: 30px; border: 2px dashed var(--brand); border-radius: 7px;
+  color: var(--brand); font-weight: 700; font-size: .8rem; padding: 4px 8px; background: rgba(236,248,246,.92);
+  pointer-events: none; z-index: 1; }
+.consigne { background: var(--brand-light); border: 1px solid #A7D8D1; border-radius: 10px; padding: 10px 14px;
+  color: var(--brand-dark); font-size: .92rem; }
+.zone-suppression { margin-top: 18px; border-top: 1px solid var(--border-subtle); padding-top: 14px; }
+
 /* Directeurs */
 .choix-directeur { display: grid; gap: 14px; }
 .erreur { color: var(--danger); font-size: .85rem; margin: 4px 0 0; }

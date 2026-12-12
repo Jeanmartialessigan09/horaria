@@ -7,13 +7,17 @@
 {% endif %}{% endblock %}
 {% block contenu %}
 <div class="carte tableau"><table>
-  <thead><tr><th>Matricule</th><th>Nom</th><th>Téléphone</th><th>Établissements</th><th class="n">Services ici</th><th></th></tr></thead>
+  <thead><tr><th>Matricule</th><th>Nom</th><th>Téléphone</th><th>Établissements</th><th class="n">Classes ici</th><th></th></tr></thead>
   <tbody>
   {% for e in objets %}
     <tr><td>{{ e.matricule }}</td><td><a class="lien-fort" href="{% url 'enseignant_grille' e.pk %}">{{ e.nom }} {{ e.prenoms }}</a></td><td>{{ e.telephone }}</td>
       <td>{% if e.nb_etabs > 1 %}<span class="pastille info">{{ e.nb_etabs }} établissements</span>{% else %}<span class="discret">celui-ci</span>{% endif %}</td>
       <td class="n">{{ e.nb }}</td>
-      <td class="n"><a class="btn petit principal" href="{% url 'enseignant_grille' e.pk %}">📅 Sa semaine</a></td></tr>
+      <td class="n"><span class="actions" style="justify-content:flex-end">
+        <a class="btn petit principal" href="{% url 'enseignant_grille' e.pk %}">📅 Sa semaine{% if peut_gerer %} · ajouter des cours{% endif %}</a>
+        {% if peut_gerer %}<a class="btn petit" href="{% url 'enseignant_modifier' etab.code e.pk %}">✎ Modifier</a>
+        <form method="post" action="{% url 'enseignant_retirer' etab.code e.pk %}" onsubmit="return confirm('Retirer {{ e|escapejs }} de {{ etab.nom|escapejs }} ? Tous ses cours dans cet établissement seront supprimés.')">{% csrf_token %}<button class="btn petit danger" type="submit">🗑 Retirer</button></form>{% endif %}
+      </span></td></tr>
   {% empty %}<tr><td colspan="6" class="vide">Aucun enseignant rattaché.</td></tr>{% endfor %}
   </tbody>
 </table></div>

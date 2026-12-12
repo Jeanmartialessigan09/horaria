@@ -34,7 +34,8 @@ class Acces(BaseTest):
         self.assertEqual(self.client.get(reverse("etablissement", args=["institut-b"])).status_code, 200)
         self.assertEqual(self.client.get(reverse("suivi", args=["lycee-a"])).status_code, 200)
         rep = self.client.post(reverse("seance_nouvelle", args=["lycee-a"]),
-                               {"charge": self.c_tle_maths.pk, "jour": 1, "debut": "08:00", "fin": "10:00"})
+                               {"enseignant": self.prof.pk, "classe": self.tle.pk, "matiere": self.maths.pk,
+                                "jour": 1, "debut": "08:00", "fin": "10:00"})
         self.assertEqual(rep.status_code, 403)
         self.assertEqual(self.client.get(reverse("classe_nouvelle", args=["lycee-a"])).status_code, 403)
         self.assertFalse(Seance.objects.exists())

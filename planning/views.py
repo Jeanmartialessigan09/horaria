@@ -1,11 +1,11 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time as dtime, timedelta
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -18,8 +18,8 @@ from comptes.acces import (etablissement_requis, etablissements_visibles, peut_g
                            suivi_requis)
 
 from . import grille, modeles, services
-from .forms import (ChargeForm, ClasseForm, EnseignantForm, EtablissementRapideForm, MatiereForm, PointageForm,
-                    RattacherForm, ReglagesEtablissementForm, SalleForm, SeanceForm)
+from .forms import (ChargeForm, ClasseForm, CoursForm, EnseignantForm, EtablissementRapideForm, MatiereForm,
+                    PointageForm, RattacherForm, ReglagesEtablissementForm, SalleForm)
 from .models import JOURS, NOMS_JOURS, Charge, Classe, Enseignant, Etablissement, Matiere, Pointage, Salle, Seance
 
 AVEC_DETAILS = ("charge__classe__etablissement", "charge__matiere", "charge__enseignant", "salle")
@@ -255,8 +255,9 @@ def liste(request, etab, quoi):
     objets = {"matieres": etab.matieres.annotate(nb=Count("charges")),
               "salles": etab.salles.annotate(nb=Count("seances")),
               "enseignants": etab.enseignants.annotate(
-                  nb=Count("charges", filter=Q(charges__classe__etablissement=etab), distinct=True),
-                  nb_etabs=Count("etablissements", distinct=True))}[quoi]
+                  nb=Count("charges__classe", filter=Q(charges__classe__etablissement=etab), distinct=True),
+                  nb_etabs=Subquery(Enseignant.etablissements.through.objects.filter(enseignant=OuterRef("pk"))
+                                    .values("enseignant").annotate(n=Count("pk")).values("n")))}[quoi]
     return render(request, f"planning/{quoi}.html", {"etab": etab, "objets": objets,
                                                      "peut_gerer": peut_gerer(request.user, etab)})
 
@@ -281,8 +282,9 @@ def enseignant_nouveau(request, etab):
     if request.method == "POST" and form.is_valid():
         ens = form.save()
         ens.etablissements.add(etab)
-        messages.success(request, f"{ens} ajouté à {etab}.")
-        return redirect("enseignants", code=etab.code)
+        messages.success(request, f"{ens} est enregistré. Ajoutez maintenant ses cours : cliquez sur une case vide "
+                                  "de sa semaine, ou sur « + Ajouter un cours ».")
+        return redirect("enseignant_grille", pk=ens.pk)
     return render(request, "planning/formulaire.html", {"form": form, "titre": "Nouvel enseignant", "etab": etab,
                                                         "retour": reverse("enseignants", args=[etab.code])})
 
@@ -299,6 +301,26 @@ def enseignant_rattacher(request, etab):
         "retour": reverse("enseignants", args=[etab.code]),
         "aide": "Pour un enseignant qui travaille déjà dans un autre établissement : ses cours des deux écoles "
                 "seront contrôlés ensemble, il ne pourra pas être placé à deux endroits à la fois."})
+
+
+@etablissement_requis(gerer=True)
+def enseignant_modifier(request, etab, pk):
+    ens = get_object_or_404(Enseignant, pk=pk, etablissements=etab)
+    form = EnseignantForm(request.POST or None, instance=ens)
+    return _formulaire(request, form, f"Modifier {ens}", reverse("enseignant_grille", args=[ens.pk]),
+                       "Fiche de {obj} enregistrée.", apres=lambda e: reverse("enseignant_grille", args=[e.pk]))
+
+
+@require_POST
+@etablissement_requis(gerer=True)
+def enseignant_retirer(request, etab, pk):
+    ens = get_object_or_404(Enseignant, pk=pk, etablissements=etab)
+    nom = str(ens)
+    n, supprime = services.retirer_enseignant(ens, etab)
+    suite = "Sa fiche est supprimée." if supprime else "Sa fiche est gardée (autre établissement ou historique des pointages)."
+    avec = f", avec ses {n} cours" if n else ""
+    messages.success(request, f"{nom} est retiré de {etab}{avec}. {suite}")
+    return redirect("enseignants", code=etab.code)
 
 
 # ------------------------------------------------------------------ services (qui enseigne quoi)
@@ -342,6 +364,7 @@ def classe_grille(request, etab, pk):
         "etab": etab, "grille": g, "titre": f"Classe {classe}", "sous_titre": " · ".join(
             x for x in [classe.niveau, classe.filiere, f"{classe.effectif} élèves" if classe.effectif else ""] if x),
         "classe": classe, "charges": charges, "peut_gerer": peut_gerer(request.user, etab), "mode": "classe",
+        "ajout": reverse("seance_nouvelle", args=[etab.code]) + f"?classe={classe.pk}" if peut_gerer(request.user, etab) else "",
         "modifier": reverse("objet_modifier", args=[etab.code, "classes", classe.pk])})
 
 
@@ -368,7 +391,11 @@ def enseignant_grille(request, pk):
     def masquer(s):  # cours dans un établissement que l'on ne suit pas : « occupé », sans détail
         return s.charge.classe.etablissement_id not in visibles
 
-    g = grille.construire(seances, titre_bloc="classe", masquer=masquer)
+    etabs_ens = list(ens.etablissements.all())
+    geres = [e for e in etabs_ens if e.pk in visibles and peut_gerer(request.user, e)]
+    g = grille.construire(seances, min((e.heure_debut for e in geres), default=dtime(7)),
+                          max((e.heure_fin for e in geres), default=dtime(18)),
+                          any(e.samedi for e in geres), titre_bloc="classe", masquer=masquer)
     montrables = visibles
 
     # Résumé de la semaine : heures par établissement et par jour
@@ -391,45 +418,76 @@ def enseignant_grille(request, pk):
         "situation": services.situation(ens, timezone.now(), montrables), "total": total,
         "par_etab": sorted(par_etab.items(), key=lambda x: -x[1]),
         "par_jour": [(NOMS_JOURS[n], m) for n, m in par_jour.items() if m],
-        "absences": absences[:10], "nb_absences": absences.count(), "faites_mois": faites_mois})
+        "absences": absences[:10], "nb_absences": absences.count(), "faites_mois": faites_mois,
+        "geres": geres, "geres_ids": {e.pk for e in geres},
+        "ajout": (reverse("seance_nouvelle", args=[geres[0].code]) + f"?depuis=enseignant&enseignant={ens.pk}"
+                  if len(geres) == 1 else "")})
 
 
 # ------------------------------------------------------------------ séances
+def _retour_cours(etab, depuis, enseignant_id, classe_id):
+    if depuis == "enseignant" and enseignant_id:
+        return reverse("enseignant_grille", args=[enseignant_id])
+    if classe_id:
+        return reverse("classe_grille", args=[etab.code, classe_id])
+    return reverse("etablissement", args=[etab.code])
+
+
+def _heure(texte):
+    try:
+        return datetime.strptime(texte, "%H:%M").time()
+    except (TypeError, ValueError):
+        return None
+
+
 @etablissement_requis(gerer=True)
 def seance_form(request, etab, pk=None):
-    seance = get_object_or_404(Seance, pk=pk, charge__classe__etablissement=etab) if pk else None
-    classe = seance.charge.classe if seance else None
-    if not classe and request.GET.get("classe"):
-        classe = get_object_or_404(Classe, pk=request.GET["classe"], etablissement=etab)
-    initial = {"jour": request.GET.get("jour"), "debut": request.GET.get("debut")}
+    """Ajouter ou modifier un cours : enseignant, classe, matière, jour, heures, salle. Depuis la semaine d'un
+    enseignant (?depuis=enseignant) ou l'emploi du temps d'une classe."""
+    seance = get_object_or_404(Seance.objects.select_related("charge"), pk=pk, charge__classe__etablissement=etab) if pk else None
+    depuis = "enseignant" if request.GET.get("depuis") == "enseignant" else "classe"
     if seance:
-        initial = {"charge": seance.charge, "jour": seance.jour, "debut": seance.debut, "fin": seance.fin,
-                   "salle": seance.salle}
-    form = SeanceForm(request.POST or None, etablissement=etab, classe=classe, initial=initial)
+        c = seance.charge
+        initial = {"enseignant": c.enseignant_id, "classe": c.classe_id, "matiere": c.matiere_id, "jour": seance.jour,
+                   "debut": seance.debut, "fin": seance.fin, "salle": seance.salle_id}
+    else:
+        initial = {k: request.GET.get(k) for k in ("enseignant", "classe", "jour")}
+        debut = _heure(request.GET.get("debut"))
+        if debut:
+            fin = min((datetime.combine(date.min, debut) + timedelta(hours=1)).time(), etab.heure_fin)
+            initial.update(debut=debut, fin=fin if fin > debut else None)
+    form = CoursForm(request.POST or None, etablissement=etab, initial=initial)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         try:
-            s = services.enregistrer_seance(d["charge"], d["jour"], d["debut"], d["fin"], d["salle"], seance=seance)
+            s = services.enregistrer_cours(d["enseignant"], d["classe"], d["matiere"], d["jour"], d["debut"], d["fin"],
+                                           d["salle"], seance=seance)
         except ValidationError as e:
             for m in e.messages:
                 form.add_error(None, m)
         else:
-            messages.success(request, f"Séance enregistrée : {s.get_jour_display()} {s.debut:%H:%M}-{s.fin:%H:%M}, "
-                                      f"{s.charge.matiere}.")
-            return redirect("classe_grille", code=etab.code, pk=s.charge.classe_id)
-    retour = reverse("classe_grille", args=[etab.code, classe.pk]) if classe else reverse("etablissement", args=[etab.code])
+            messages.success(request, f"Cours enregistré : {s.get_jour_display()} {s.debut:%H:%M}-{s.fin:%H:%M}, "
+                                      f"{s.charge.matiere} avec la {s.charge.classe} ({s.charge.enseignant}).")
+            return redirect(_retour_cours(etab, depuis, s.charge.enseignant_id, s.charge.classe_id))
+    ens_id = seance.charge.enseignant_id if seance else (form["enseignant"].value() or None)
+    classe_id = seance.charge.classe_id if seance else (form["classe"].value() or None)
+    try:
+        retour = _retour_cours(etab, depuis, int(ens_id or 0), int(classe_id or 0))
+    except (TypeError, ValueError):
+        retour = reverse("etablissement", args=[etab.code])
+    vide = not (etab.enseignants.exists() and etab.classes.exists() and etab.matieres.exists())
     return render(request, "planning/seance_form.html", {"form": form, "etab": etab, "seance": seance,
-                                                         "classe": classe, "retour": retour})
+                                                         "retour": retour, "depuis": depuis, "vide": vide})
 
 
 @require_POST
 @etablissement_requis(gerer=True)
 def seance_supprimer(request, etab, pk):
-    seance = get_object_or_404(Seance, pk=pk, charge__classe__etablissement=etab)
-    classe_id = seance.charge.classe_id
-    seance.delete()
-    messages.success(request, "Séance retirée de l'emploi du temps. Les pointages déjà faits sont conservés.")
-    return redirect("classe_grille", code=etab.code, pk=classe_id)
+    seance = get_object_or_404(Seance.objects.select_related("charge"), pk=pk, charge__classe__etablissement=etab)
+    ens_id, classe_id = seance.charge.enseignant_id, seance.charge.classe_id
+    services.supprimer_cours(seance)
+    messages.success(request, "Cours retiré de l'emploi du temps. Les pointages déjà faits sont conservés.")
+    return redirect(_retour_cours(etab, request.POST.get("depuis"), ens_id, classe_id))
 
 
 # ------------------------------------------------------------------ appel du jour et suivi des heures

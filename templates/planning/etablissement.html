@@ -29,8 +29,7 @@
     <li class="{% if classes %}fait{% endif %}"><b>Classes</b> <span class="discret">({{ classes|length }})</span> <a class="btn petit" href="{% url 'classe_nouvelle' etab.code %}">+ Ajouter</a></li>
     <li class="{% if nb_salles %}fait{% endif %}"><b>Salles</b> <span class="discret">({{ nb_salles }})</span> <a class="btn petit" href="{% url 'salle_nouvelle' etab.code %}">+ Ajouter</a></li>
     <li class="{% if nb_enseignants %}fait{% endif %}"><b>Enseignants</b> <span class="discret">({{ nb_enseignants }})</span> <a class="btn petit" href="{% url 'enseignant_nouveau' etab.code %}">+ Nouveau</a> <a class="btn petit" href="{% url 'enseignant_rattacher' etab.code %}">Rattacher (déjà dans un autre établissement)</a></li>
-    <li class="{% if nb_services %}fait{% endif %}"><b>Services</b> : qui enseigne quoi à quelle classe <span class="discret">({{ nb_services }})</span> <a class="btn petit" href="{% url 'service_nouveau' etab.code %}">+ Ajouter</a></li>
-    <li><b>Séances</b> : ouvrez une classe ci-dessous, puis « + Ajouter une séance ».</li>
+    <li><b>Cours de la semaine</b> : ouvrez un enseignant (onglet « Enseignants », puis « 📅 Sa semaine ») et cliquez sur une case vide de sa semaine. <a class="btn petit principal" href="{% url 'seance_nouvelle' etab.code %}">+ Ajouter un cours</a></li>
   </ol>
 </section>
 {% endif %}
@@ -49,7 +48,7 @@
       <tr><td><a class="lien-fort" href="{% url 'classe_grille' etab.code c.pk %}">{{ c.nom }}</a></td><td>{{ c.niveau }}</td><td>{{ c.filiere }}</td>
         <td class="n">{{ c.effectif|default:"—" }}</td><td class="n">{{ c.nb_seances }}</td>
         <td class="n"><a class="btn petit principal" href="{% url 'classe_grille' etab.code c.pk %}">📅 Emploi du temps</a></td></tr>
-    {% empty %}<tr><td colspan="6" class="vide">Aucune classe.{% if peut_gerer %} Commencez par les matières, les enseignants et les classes, puis les services.{% endif %}</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="6" class="vide">Aucune classe.{% if peut_gerer %} Commencez par les matières, les classes et les enseignants, puis ajoutez les cours.{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>
