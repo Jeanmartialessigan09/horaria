@@ -19,5 +19,6 @@
       <a class="btn" href="{{ retour }}">Annuler</a>
     </div>
   </form>
+  {% if supprimer %}<div class="zone-suppression"><a class="btn danger" href="{{ supprimer }}">🗑 Supprimer</a></div>{% endif %}
 </div>
 {% endblock %}

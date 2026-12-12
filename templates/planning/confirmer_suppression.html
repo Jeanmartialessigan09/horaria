@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titre %}Supprimer {{ nom }} {{ objet }}{% endblock %}
+{% block surtitre %}<div class="surtitre">{{ etab.nom }}</div>{% endblock %}
+{% block h1 %}Supprimer {{ nom }} « {{ objet }} » ?{% endblock %}
+{% block contenu %}
+<div class="carte formulaire suppression">
+  {% with c=consequences %}
+  <p style="margin-top:0"><b>Cette suppression est définitive.</b> Elle entraîne aussi :</p>
+  <ul>
+    {% if quoi == "etablissement" %}
+      <li>ses {{ c.classes }} classe{{ c.classes|pluralize }}, ses matières et ses salles ;</li>
+      <li>ses {{ c.cours }} cours de la semaine ;</li>
+      <li>tout l'historique de l'appel ({{ c.pointages }} pointage{{ c.pointages|pluralize }}) ;</li>
+      <li>ses {{ c.enseignants }} enseignant{{ c.enseignants|pluralize }} en sont retirés (ceux qui travaillent aussi ailleurs sont gardés) ; ses directeurs perdent l'accès à cet établissement.</li>
+    {% elif quoi == "salles" %}
+      <li>{% if c.cours_sans_salle %}ses {{ c.cours_sans_salle }} cours restent dans l'emploi du temps, mais sans salle.{% else %}rien d'autre : aucun cours n'utilise cette salle.{% endif %}</li>
+    {% else %}
+      <li>{% if c.cours %}ses {{ c.cours }} cours de la semaine sont supprimés{% else %}aucun cours n'est concerné{% endif %} ;</li>
+      <li>{% if c.pointages %}son historique de l'appel ({{ c.pointages }} pointage{{ c.pointages|pluralize }}) est supprimé.{% else %}aucun historique de l'appel n'est concerné.{% endif %}</li>
+    {% endif %}
+  </ul>
+  {% endwith %}
+  <form method="post" novalidate>{% csrf_token %}
+    {% if quoi == "etablissement" %}
+      {% if erreur %}<div class="encadre-erreurs" role="alert"><p>{{ erreur }}</p></div>{% endif %}
+      <div class="champ"><label for="nom-confirmation">Pour confirmer, tapez le nom de l'établissement : <b>{{ etab.nom }}</b></label>
+        <input id="nom-confirmation" name="nom" autocomplete="off" required></div>
+    {% endif %}
+    <div class="actions">
+      <button class="btn danger plein" type="submit">🗑 Oui, supprimer {{ nom }}</button>
+      <a class="btn" href="{{ retour }}">Non, annuler</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -25,13 +25,14 @@ from .models import JOURS, NOMS_JOURS, Charge, Classe, Enseignant, Etablissement
 AVEC_DETAILS = ("charge__classe__etablissement", "charge__matiere", "charge__enseignant", "salle")
 
 
-def _formulaire(request, form, titre, retour, message, apres=None, aide=""):
+def _formulaire(request, form, titre, retour, message, apres=None, aide="", supprimer=""):
     """Affiche un formulaire simple ; s'il est valide, enregistre puis redirige."""
     if request.method == "POST" and form.is_valid():
         obj = form.save()
         messages.success(request, message.format(obj=obj))
         return redirect(apres(obj) if apres else retour)
     return render(request, "planning/formulaire.html", {"form": form, "titre": titre, "retour": retour, "aide": aide,
+                                                        "supprimer": supprimer,
                                                         "etab": getattr(request, "etablissement", None)})
 
 
@@ -273,7 +274,46 @@ def objet_form(request, etab, quoi, pk=None):
     form = Form(request.POST or None, instance=instance, etablissement=etab)
     retour = reverse("etablissement", args=[etab.code]) if quoi == "classes" else reverse(quoi, args=[etab.code])
     titre = f"Modifier {nom}" if instance else f"Ajouter {nom}"
-    return _formulaire(request, form, titre, retour, "« {obj} » enregistré.")
+    supprimer = reverse("objet_supprimer", args=[etab.code, quoi, instance.pk]) if instance else ""
+    return _formulaire(request, form, titre, retour, "« {obj} » enregistré.", supprimer=supprimer)
+
+
+NOMS_OBJETS = {"classes": "la classe", "matieres": "la matière", "salles": "la salle"}
+
+
+@etablissement_requis(gerer=True)
+def objet_supprimer(request, etab, quoi, pk):
+    """Page de confirmation, puis suppression (POST) d'une classe, d'une matière ou d'une salle."""
+    _, Modele, nom = FORMULAIRES[quoi]
+    obj = get_object_or_404(Modele, pk=pk, etablissement=etab)
+    retour = reverse("etablissement", args=[etab.code]) if quoi == "classes" else reverse(quoi, args=[etab.code])
+    if request.method == "POST":
+        libelle = str(obj)
+        services.supprimer_objet(obj)
+        messages.success(request, f"{nom[:1].upper()}{nom[1:]} « {libelle} » est supprimée.")
+        return redirect(retour)
+    return render(request, "planning/confirmer_suppression.html", {
+        "etab": etab, "objet": obj, "nom": nom, "quoi": quoi, "retour": retour,
+        "consequences": services.consequences_suppression(obj)})
+
+
+@user_passes_test(lambda u: u.is_superuser)
+@etablissement_requis()
+def etablissement_supprimer(request, etab):
+    """Supprimer tout un établissement : l'administrateur doit retaper son nom."""
+    erreur = ""
+    if request.method == "POST":
+        if request.POST.get("nom", "").strip().casefold() == etab.nom.strip().casefold():
+            nom = etab.nom
+            services.supprimer_etablissement(etab)
+            messages.success(request, f"L'établissement « {nom} » est supprimé, avec tout son contenu.")
+            return redirect("accueil")
+        erreur = "Le nom tapé ne correspond pas : rien n'a été supprimé."
+    return render(request, "planning/confirmer_suppression.html", {
+        "etab": etab, "objet": etab, "nom": "l'établissement", "quoi": "etablissement", "erreur": erreur,
+        "retour": reverse("etablissement", args=[etab.code]), "consequences": {
+            "classes": etab.classes.count(), "cours": Seance.objects.filter(charge__classe__etablissement=etab).count(),
+            "pointages": etab.pointages.count(), "enseignants": etab.enseignants.count()}})
 
 
 @etablissement_requis(gerer=True)

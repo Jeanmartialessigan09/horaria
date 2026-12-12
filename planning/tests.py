@@ -665,3 +665,92 @@ class ListeEnseignants(BaseTest):
         nb = {e.pk: e.nb_etabs for e in rep.context["objets"]}
         self.assertEqual(nb, {self.prof.pk: 2, self.prof2.pk: 1})
         self.assertContains(rep, "2 établissements")
+
+
+class Suppressions(BaseTest):
+    """Tout ce qu'on peut ajouter peut être supprimé, après une page de confirmation qui dit ce qui disparaît."""
+
+    def test_supprimer_une_classe_avec_ses_cours_et_son_historique(self):
+        from .models import Classe
+        s = self.seance(self.c_tle_maths, 1, (8, 0), (10, 0))
+        services.pointer(s, LUNDI, Pointage.FAIT, None)
+        self.connecter(self.direction)
+        url = reverse("objet_supprimer", args=[self.lycee.code, "classes", self.tle.pk])
+        rep = self.client.get(url)
+        self.assertContains(rep, "Supprimer la classe « Tle C » ?")
+        self.assertContains(rep, "ses 1 cours")
+        self.assertTrue(Classe.objects.filter(pk=self.tle.pk).exists())  # rien n'est supprimé par la page
+        rep = self.client.post(url)
+        self.assertRedirects(rep, reverse("etablissement", args=[self.lycee.code]))
+        self.assertFalse(Classe.objects.filter(pk=self.tle.pk).exists())
+        self.assertFalse(Seance.objects.exists())
+        self.assertFalse(Pointage.objects.exists())
+        self.assertFalse(Charge.objects.filter(classe_id=self.tle.pk).exists())
+
+    def test_supprimer_une_matiere(self):
+        self.seance(self.c_tle_pc, 1, (8, 0), (10, 0))
+        self.seance(self.c_tle_maths, 2, (8, 0), (10, 0))
+        self.connecter(self.direction)
+        self.client.post(reverse("objet_supprimer", args=[self.lycee.code, "matieres", self.pc.pk]))
+        self.assertFalse(Matiere.objects.filter(pk=self.pc.pk).exists())
+        self.assertEqual([s.charge.matiere for s in Seance.objects.all()], [self.maths])
+
+    def test_supprimer_une_salle_garde_les_cours_sans_salle(self):
+        from .models import Salle
+        s = self.seance(self.c_tle_maths, 1, (8, 0), (10, 0), self.s1)
+        self.connecter(self.direction)
+        self.assertContains(self.client.get(reverse("objet_supprimer", args=[self.lycee.code, "salles", self.s1.pk])),
+                            "restent dans l'emploi du temps, mais sans salle")
+        self.client.post(reverse("objet_supprimer", args=[self.lycee.code, "salles", self.s1.pk]))
+        self.assertFalse(Salle.objects.filter(pk=self.s1.pk).exists())
+        s.refresh_from_db()
+        self.assertIsNone(s.salle)
+
+    def test_boutons_supprimer_presents(self):
+        self.connecter(self.direction)
+        e = self.lycee.code
+        self.assertContains(self.client.get(reverse("etablissement", args=[e])),
+                            reverse("objet_supprimer", args=[e, "classes", self.tle.pk]))
+        self.assertContains(self.client.get(reverse("matieres", args=[e])),
+                            reverse("objet_supprimer", args=[e, "matieres", self.maths.pk]))
+        self.assertContains(self.client.get(reverse("salles", args=[e])),
+                            reverse("objet_supprimer", args=[e, "salles", self.s1.pk]))
+        self.assertContains(self.client.get(reverse("objet_modifier", args=[e, "classes", self.tle.pk])), "🗑 Supprimer")
+
+    def test_suppression_reservee_a_la_direction_de_l_etablissement(self):
+        from .models import Classe
+        url = reverse("objet_supprimer", args=[self.lycee.code, "classes", self.tle.pk])
+        self.connecter(self.inspecteur)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        self.connecter(self.direction_b)
+        self.assertEqual(self.client.post(url).status_code, 404)
+        self.connecter(self.direction)  # la classe du BTS sous l'adresse du lycée
+        self.assertEqual(self.client.post(reverse("objet_supprimer", args=[self.lycee.code, "classes", self.bts1.pk])).status_code, 404)
+        self.assertTrue(Classe.objects.filter(pk=self.tle.pk).exists())
+
+    def test_supprimer_un_etablissement_en_retapant_son_nom(self):
+        from .models import Enseignant, Etablissement
+        self.seance(self.c_tle_maths, 1, (8, 0), (10, 0))
+        b = self.seance(self.c_bts, 2, (8, 0), (10, 0))
+        url = reverse("etablissement_supprimer", args=[self.lycee.code])
+        self.connecter(self.direction)
+        self.assertEqual(self.client.post(url, {"nom": "Lycée A"}).status_code, 302)  # pas l'administrateur
+        self.assertTrue(Etablissement.objects.filter(pk=self.lycee.pk).exists())
+        self.connecter(self.admin)
+        rep = self.client.post(url, {"nom": "Lycée"})
+        self.assertContains(rep, "Le nom tapé ne correspond pas")
+        self.assertTrue(Etablissement.objects.filter(pk=self.lycee.pk).exists())
+        rep = self.client.post(url, {"nom": "lycée a"})
+        self.assertRedirects(rep, reverse("accueil"))
+        self.assertFalse(Etablissement.objects.filter(pk=self.lycee.pk).exists())
+        self.assertEqual(list(Seance.objects.all()), [b])  # le BTS ne bouge pas
+        self.assertTrue(Enseignant.objects.filter(pk=self.prof.pk).exists())  # aussi au BTS : gardé
+        self.assertFalse(Enseignant.objects.filter(pk=self.prof2.pk).exists())  # seulement au lycée : supprimé
+        self.direction.refresh_from_db()
+        self.assertFalse(self.direction.profil.etablissements.exists())
+
+    def test_bandeau_lecture_seule_pour_l_inspection(self):
+        self.connecter(self.inspecteur)
+        self.assertContains(self.client.get(reverse("accueil")), "Compte Inspection")
+        self.connecter(self.direction)
+        self.assertNotContains(self.client.get(reverse("accueil")), "Compte Inspection")

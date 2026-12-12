@@ -18,14 +18,17 @@ small, .discret { color: var(--muted); }
 
 /* Barre du haut */
 .barre { background: var(--brand-dark); color: #CDE7E2; }
-.barre .dedans { max-width: 1240px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; gap: 24px; height: 56px; }
+/* Deux lignes : logo, recherche et compte en haut ; menu en dessous. Rien ne déborde, « Se déconnecter » reste visible. */
+.barre .dedans { max-width: 1240px; margin: 0 auto; padding: 10px 20px 6px; display: flex; align-items: center; flex-wrap: wrap;
+  gap: 6px 18px; }
 .logo { display: flex; align-items: center; gap: 9px; color: #fff; font-weight: 700; font-size: 1.1rem; text-decoration: none; }
 .logo svg { display: block; }
-.barre nav { display: flex; gap: 4px; flex: 1; }
+.barre nav { display: flex; gap: 4px; order: 3; width: 100%; overflow-x: auto; }
+.recherche-globale { margin-left: auto; }
 .barre nav a { color: #CDE7E2; text-decoration: none; padding: 7px 12px; border-radius: 8px; font-weight: 500; white-space: nowrap; }
 .barre nav a:hover, .barre nav a:focus-visible { background: rgba(255,255,255,.08); color: #fff; outline: none; }
 .barre nav a.actif { background: rgba(255,255,255,.14); color: #fff; }
-.moi { display: flex; align-items: center; gap: 12px; font-size: .88rem; }
+.moi { display: flex; align-items: center; gap: 12px; font-size: .88rem; flex-shrink: 0; min-width: 0; }
 .moi .btn { white-space: nowrap; }
 .moi span { max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .moi form button { background: none; border: 1px solid rgba(255,255,255,.25); color: #CDE7E2; border-radius: 8px;
@@ -79,46 +82,6 @@ small, .discret { color: var(--muted); }
 td a:not(.btn):hover { background: var(--brand-light); border-radius: 4px; }
 [hidden] { display: none !important; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-:focus-visible { background: rgba(255,255,255,.08); color: #fff; outline: none; }
-.barre nav a.actif { background: rgba(255,255,255,.14); color: #fff; }
-.moi { display: flex; align-items: center; gap: 12px; font-size: .88rem; }
-.moi .btn { white-space: nowrap; }
-.moi span { max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.moi form button { background: none; border: 1px solid rgba(255,255,255,.25); color: #CDE7E2; border-radius: 8px;
-  padding: 5px 10px; font: inherit; cursor: pointer; }
-.moi form button:hover { color: #fff; border-color: rgba(255,255,255,.5); }
-
-.page { max-width: 1240px; margin: 0 auto; padding: 26px 20px 56px; }
-.entete { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
-.entete .surtitre { color: var(--muted); font-size: .85rem; margin-bottom: 2px; }
-.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-
-/* Onglets d'un établissement */
-.onglets { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin: -6px 0 22px; overflow-x: auto; }
-.onglets a { padding: 9px 14px; text-decoration: none; color: var(--muted); font-weight: 500; white-space: nowrap;
-  border-bottom: 2px solid transparent; margin-bottom: -1px; }
-.onglets a:hover { color: var(--brand); background: var(--brand-light); border-radius: 8px 8px 0 0; }
-.onglets a.actif { color: var(--brand); border-bottom: 3px solid var(--brand); font-weight: 700; }
-
-/* Composants */
-.carte { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: var(--radius);
-  box-shadow: var(--shadow); padding: 18px 20px; }
-.grille-cartes { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
-.chiffres { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 20px; }
-.chiffres .carte { padding: 14px 16px; }
-.chiffres .libelle { color: var(--muted); font-size: .82rem; }
-.chiffres .valeur { font-size: 1.45rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
-.deux-colonnes { display: grid; gap: 18px; grid-template-columns: minmax(0, 2.2fr) minmax(260px, 1fr); align-items: start; }
-
-.btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
-  background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer;
-  text-decoration: none; white-space: nowrap; }
-.btn:hover { background: var(--surface-2); }
-.btn.principal { background: var(--brand); border-color: var(--brand); color: #fff; }
-.btn.principal:hover { background: var(--brand-hover); }
-.btn.danger { color: var(--danger); border-color: #F5B5B5; }
-.btn.petit { padding: 4px 10px; font-size: .82rem; }
-.btn.choisi { background: var(--brand-light); border-color: var(--brand); color: var(--brand); }
 :focus-visible { outline: 3px solid #5EBFB4; outline-offset: 2px; }
 .pastille { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: .78rem; font-weight: 600;
   background: var(--surface-2); color: var(--muted); border: 1px solid var(--border-subtle); white-space: nowrap; }
@@ -273,6 +236,13 @@ legend { font-weight: 700; font-size: .88rem; margin-bottom: 8px; }
   color: var(--brand-dark); font-size: .92rem; }
 .zone-suppression { margin-top: 18px; border-top: 1px solid var(--border-subtle); padding-top: 14px; }
 
+/* Lecture seule et suppressions */
+.bandeau-lecture { background: #FFF8E6; border-bottom: 1px solid #F3C27A; color: #7A4B00; padding: 9px 20px; font-size: .9rem;
+  text-align: center; }
+.btn.danger.plein { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.danger.plein:hover { filter: brightness(.92); }
+.suppression ul { margin: 0 0 16px; padding-left: 20px; display: grid; gap: 4px; }
+
 /* Directeurs */
 .choix-directeur { display: grid; gap: 14px; }
 .erreur { color: var(--danger); font-size: .85rem; margin: 4px 0 0; }
@@ -306,13 +276,6 @@ legend { font-weight: 700; font-size: .88rem; margin-bottom: 8px; }
   @page { size: landscape; margin: 10mm; }
 }
 
-/* Écran moyen : la barre du haut passe sur deux lignes */
-@media (max-width: 1180px) {
-  .barre .dedans { height: auto; flex-wrap: wrap; gap: 6px 12px; padding: 10px 20px; }
-  .barre nav { order: 3; width: 100%; flex: none; overflow-x: auto; }
-  .moi { margin-left: auto; }
-}
-
 /* Téléphone */
 @media (max-width: 820px) {
   .barre-creation { padding: 8px 0; gap: 6px; }
@@ -320,8 +283,9 @@ legend { font-weight: 700; font-size: .88rem; margin-bottom: 8px; }
   .barre-creation #resume { flex-basis: 100%; font-size: .78rem; }
   .barre .dedans { height: auto; flex-wrap: wrap; gap: 6px 12px; padding: 10px 14px; }
   .barre nav { order: 3; width: 100%; flex: none; overflow-x: auto; }
-  .moi { margin-left: auto; }
-  .recherche-globale { order: 4; width: 100%; }
+  .moi { order: 2; width: 100%; gap: 8px; }
+  .moi span { flex: 1; max-width: none; min-width: 0; }
+  .recherche-globale { order: 4; width: 100%; margin-left: 0; }
   .recherche-globale input { width: 100%; }
   .page { padding: 18px 14px 44px; }
   .deux-colonnes { grid-template-columns: 1fr; }

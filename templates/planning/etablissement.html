@@ -9,7 +9,8 @@
 {% block contenu %}
 {% if directeurs is not None %}
 <section class="carte direction-etab">
-  <div class="entete-section"><h2>Direction</h2><a class="btn petit principal" href="{% url 'directeur_ajouter' etab.code %}">+ Ajouter un directeur</a></div>
+  <div class="entete-section"><h2>Direction</h2><span class="actions"><a class="btn petit principal" href="{% url 'directeur_ajouter' etab.code %}">+ Ajouter un directeur</a>
+    <a class="btn petit danger" href="{% url 'etablissement_supprimer' etab.code %}">🗑 Supprimer l'établissement</a></span></div>
   {% for d in directeurs %}
   <div class="ligne-directeur">
     <span><b>{{ d.get_full_name|default:d.username }}</b> <span class="discret">· identifiant <code>{{ d.username }}</code>{% if not d.is_active %} · compte désactivé{% endif %}</span></span>
@@ -47,7 +48,9 @@
     {% for c in classes %}
       <tr><td><a class="lien-fort" href="{% url 'classe_grille' etab.code c.pk %}">{{ c.nom }}</a></td><td>{{ c.niveau }}</td><td>{{ c.filiere }}</td>
         <td class="n">{{ c.effectif|default:"—" }}</td><td class="n">{{ c.nb_seances }}</td>
-        <td class="n"><a class="btn petit principal" href="{% url 'classe_grille' etab.code c.pk %}">📅 Emploi du temps</a></td></tr>
+        <td class="n"><span class="actions" style="justify-content:flex-end"><a class="btn petit principal" href="{% url 'classe_grille' etab.code c.pk %}">📅 Emploi du temps</a>
+          {% if peut_gerer %}<a class="btn petit" href="{% url 'objet_modifier' etab.code 'classes' c.pk %}">✎ Modifier</a>
+          <a class="btn petit danger" href="{% url 'objet_supprimer' etab.code 'classes' c.pk %}">🗑 Supprimer</a>{% endif %}</span></td></tr>
     {% empty %}<tr><td colspan="6" class="vide">Aucune classe.{% if peut_gerer %} Commencez par les matières, les classes et les enseignants, puis ajoutez les cours.{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>

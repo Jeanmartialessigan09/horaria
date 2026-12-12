@@ -9,7 +9,8 @@
   {% for s in objets %}
     <tr><td><a href="{% url 'salle_grille' etab.code s.pk %}"><b>{{ s.nom }}</b></a></td><td class="n">{{ s.capacite|default:"—" }}</td><td class="n">{{ s.nb }}</td>
       <td class="n"><a class="btn petit" href="{% url 'salle_grille' etab.code s.pk %}">📅 Occupation</a>
-        {% if peut_gerer %}<a class="btn petit" href="{% url 'objet_modifier' etab.code 'salles' s.pk %}">✎ Modifier</a>{% endif %}</td></tr>
+        {% if peut_gerer %}<a class="btn petit" href="{% url 'objet_modifier' etab.code 'salles' s.pk %}">✎ Modifier</a>
+        <a class="btn petit danger" href="{% url 'objet_supprimer' etab.code 'salles' s.pk %}">🗑 Supprimer</a>{% endif %}</td></tr>
   {% empty %}<tr><td colspan="4" class="vide">Aucune salle.</td></tr>{% endfor %}
   </tbody>
 </table></div>

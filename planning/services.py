@@ -263,3 +263,40 @@ def retirer_enseignant(enseignant, etab):
         enseignant.delete()
         return n, True
     return n, False
+
+
+# ------------------------------------------------------------------ suppressions
+def consequences_suppression(obj):
+    """Ce que la suppression entraîne, pour l'écrire sur la page de confirmation."""
+    if isinstance(obj, Classe):
+        return {"cours": Seance.objects.filter(charge__classe=obj).count(), "pointages": obj.pointages.count()}
+    if isinstance(obj, Salle):
+        return {"cours_sans_salle": obj.seances.count()}
+    if hasattr(obj, "charges") and hasattr(obj, "couleur"):  # matière
+        return {"cours": Seance.objects.filter(charge__matiere=obj).count(), "pointages": obj.pointages.count()}
+    return {}
+
+
+@transaction.atomic
+def supprimer_objet(obj):
+    """Supprime une classe, une matière ou une salle avec ce qui en dépend :
+    classe ou matière → ses cours et son historique d'appel ; salle → ses cours restent, sans salle."""
+    if isinstance(obj, Salle):
+        obj.seances.update(salle=None)
+    else:
+        obj.pointages.all().delete()
+        obj.charges.all().delete()
+    obj.delete()
+
+
+@transaction.atomic
+def supprimer_etablissement(etab):
+    """Supprime un établissement et tout son contenu. Les enseignants qui travaillent aussi ailleurs sont gardés ;
+    les autres sont supprimés s'il ne leur reste rien (aucun cours, aucun pointage)."""
+    enseignants = list(etab.enseignants.all())
+    Pointage.objects.filter(etablissement=etab).delete()
+    Charge.objects.filter(classe__etablissement=etab).delete()
+    etab.delete()
+    for e in enseignants:
+        if not e.etablissements.exists() and not e.pointages.exists() and not e.charges.exists():
+            e.delete()
