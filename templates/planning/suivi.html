@@ -15,8 +15,21 @@
   <div class="carte"><div class="libelle">Absences d'enseignants</div><div class="valeur {% if total.absences %}rouge{% endif %}">{{ total.absences }}</div></div>
   <div class="carte"><div class="libelle">Séances non pointées</div><div class="valeur">{{ total.non_pointees }}</div></div>
 </div>
+<details class="carte legende-colonnes">
+  <summary>❓ Que veulent dire ces colonnes ?</summary>
+  <dl>
+    <dt>Dues / sem.</dt><dd>Heures que la classe doit recevoir dans cette matière chaque semaine (le volume horaire du programme, saisi dans « Services »).</dd>
+    <dt>Placées / sem.</dt><dd>Heures réellement placées dans l'emploi du temps de la semaine. En rouge si c'est moins que les heures dues : il manque des cours dans l'emploi du temps.</dd>
+    <dt>Prévues</dt><dd>Heures qui devaient avoir lieu sur la période choisie (du … au …), d'après l'emploi du temps.</dd>
+    <dt>Faites</dt><dd>Heures réellement faites, d'après l'appel (séances pointées « cours fait »).</dd>
+    <dt>Taux</dt><dd>Heures faites ÷ heures prévues, en ne comptant que les jours déjà passés. Vert : 100 %, orange : de 80 à 99 %, rouge : moins de 80 %.</dd>
+    <dt>Absences</dt><dd>Nombre de séances où l'enseignant a été pointé absent.</dd>
+    <dt>Non pointées</dt><dd>Séances déjà passées où personne n'a fait l'appel : on ne sait pas si le cours a eu lieu.</dd>
+  </dl>
+  <p class="discret" style="margin:12px 0 0">Exemple : 8 h faites sur 10 h prévues donnent un taux de 80 %. S'il y a 1 absence, c'est sans doute le cours manquant.</p>
+</details>
 <div class="carte tableau"><table>
-  <thead><tr><th>Classe</th><th>Matière</th><th>Enseignant</th><th class="n">Dues / sem.</th><th class="n">Placées / sem.</th><th class="n">Prévues</th><th class="n">Faites</th><th class="n">Taux</th><th class="n">Absences</th><th class="n">Non pointées</th></tr></thead>
+  <thead><tr><th>Classe</th><th>Matière</th><th>Enseignant</th><th class="n"><abbr title="Heures que la classe doit recevoir dans cette matière chaque semaine (le volume horaire du programme, saisi dans « Services »).">Dues / sem.</abbr></th><th class="n"><abbr title="Heures réellement placées dans l'emploi du temps de la semaine. En rouge si c'est moins que les heures dues : il manque des cours dans l'emploi du temps.">Placées / sem.</abbr></th><th class="n"><abbr title="Heures qui devaient avoir lieu sur la période choisie (du … au …), d'après l'emploi du temps.">Prévues</abbr></th><th class="n"><abbr title="Heures réellement faites, d'après l'appel (séances pointées « cours fait »).">Faites</abbr></th><th class="n"><abbr title="Heures faites ÷ heures prévues, en ne comptant que les jours déjà passés. Vert : 100 %, orange : de 80 à 99 %, rouge : moins de 80 %.">Taux</abbr></th><th class="n"><abbr title="Nombre de séances où l'enseignant a été pointé absent.">Absences</abbr></th><th class="n"><abbr title="Séances déjà passées où personne n'a fait l'appel : on ne sait pas si le cours a eu lieu.">Non pointées</abbr></th></tr></thead>
   <tbody>
   {% for l in lignes %}
     <tr><td>{{ l.charge.classe }}</td><td>{{ l.charge.matiere }}</td><td>{{ l.charge.enseignant }}</td>
@@ -28,5 +41,4 @@
   </tbody>
   {% if lignes %}<tfoot><tr><td colspan="3">Total</td><td class="n">{{ total.dues|duree }}</td><td class="n">{{ total.planifiees|duree }}</td><td class="n">{{ total.prevues|duree }}</td><td class="n">{{ total.faites|duree }}</td><td class="n">{% if total.taux is not None %}{{ total.taux }} %{% endif %}</td><td class="n">{{ total.absences }}</td><td class="n">{{ total.non_pointees }}</td></tr></tfoot>{% endif %}
 </table></div>
-<p class="discret" style="font-size:.85rem">Prévues : séances de l'emploi du temps sur toute la période. Faites : séances pointées « cours fait ». Le taux compare les heures faites aux heures prévues des jours déjà passés.</p>
 {% endblock %}

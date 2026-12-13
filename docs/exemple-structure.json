@@ -1,0 +1,32 @@
+{
+  "apparence": {
+    "nom": "Institut Exemple",
+    "sous_titre": "Emplois du temps · deux campus",
+    "couleur": "#1D4ED8"
+  },
+  "administrateur": {"prenoms": "Inspection", "nom": "Institut Exemple", "identifiant": "inspection"},
+  "domaines": {
+    "informatique": {"Algorithmique": 4, "Programmation web": 4, "Bases de données": 4, "Mathématiques": 3, "Anglais technique": 2},
+    "gestion": {"Comptabilité générale": 5, "Fiscalité": 3, "Droit des affaires": 2, "Statistiques": 2, "Anglais": 2}
+  },
+  "etablissements": [
+    {
+      "nom": "Institut Exemple · École supérieure", "code": "ecole", "type": "superieur", "ville": "Abidjan",
+      "heure_debut": "08:00", "heure_fin": "18:00", "samedi": true,
+      "salles": ["Salle 1", "Salle 2", "Salle machines"],
+      "salles_par_matiere": {"Programmation web": "Salle machines"},
+      "classes": [
+        {"nom": "BTS IDA 1", "niveau": "BTS 1re année", "filiere": "Informatique", "domaine": "informatique", "effectif": 35},
+        {"nom": "BTS FCGE 1", "niveau": "BTS 1re année", "filiere": "Comptabilité", "domaine": "gestion"}
+      ]
+    },
+    {
+      "nom": "Institut Exemple · Université", "code": "universite", "type": "superieur",
+      "salles": ["Amphi A", "Salle U1"],
+      "matieres": ["Méthodologie"],
+      "classes": [
+        {"nom": "Licence Informatique", "niveau": "Licence", "filiere": "Informatique", "domaine": "informatique"}
+      ]
+    }
+  ]
+}

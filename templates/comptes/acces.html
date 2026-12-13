@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titre %}Accès{% endblock %}
+{% block h1 %}Accès{% endblock %}
+{% block actions %}
+  <a class="btn" href="{% url 'apparence' %}">🎨 Nom, logo et couleur</a>
+  <a class="btn principal" href="{% url 'acces_ajouter' %}">+ Donner un accès</a>
+{% endblock %}
+{% block contenu %}
+<p class="discret" style="margin-top:0">Les personnes qui peuvent se connecter. Un compte coupé ne peut plus se connecter, mais rien de ce qu'il a fait n'est effacé.</p>
+<section class="carte">
+  {% for l in lignes %}
+  <div class="ligne-compte">
+    <span><b>{{ l.compte.get_full_name|default:l.compte.username }}</b>{% if l.moi %} <span class="pastille">vous</span>{% endif %}<br>
+      <span class="discret">{{ l.role }}{% for e in l.etabs %}{% if forloop.first %} : {% endif %}{{ e.nom }}{% if not forloop.last %}, {% endif %}{% endfor %} · identifiant <code>{{ l.compte.username }}</code></span>
+      {% if not l.compte.is_active %} <span class="pastille danger">accès coupé</span>{% endif %}</span>
+    {% if not l.moi %}
+    <span class="actions">
+      {% if l.compte.is_active %}<form method="post" action="{% url 'acces_mot_de_passe' l.compte.pk %}" onsubmit="return confirm('Donner un nouveau mot de passe à {{ l.compte.get_full_name|default:l.compte.username|escapejs }} ? L’ancien ne marchera plus.')">{% csrf_token %}<button class="btn petit" type="submit">🔑 Nouveau mot de passe</button></form>{% endif %}
+      <form method="post" action="{% url 'acces_activer' l.compte.pk %}" {% if l.compte.is_active %}onsubmit="return confirm('Couper l’accès de {{ l.compte.get_full_name|default:l.compte.username|escapejs }} ? Il ne pourra plus se connecter.')"{% endif %}>{% csrf_token %}
+        <button class="btn petit {% if l.compte.is_active %}danger{% endif %}" type="submit">{% if l.compte.is_active %}Couper l'accès{% else %}Rendre l'accès{% endif %}</button></form>
+    </span>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endblock %}

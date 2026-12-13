@@ -14,13 +14,14 @@ from django.views.decorators.http import require_POST
 
 from comptes.directeurs import DirecteurForm, mot_de_passe_provisoire
 from comptes.models import Profil
-from comptes.acces import (etablissement_requis, etablissements_visibles, peut_gerer, peut_suivre, profil,
+from comptes.acces import (admin_requis, est_admin, etablissement_requis, etablissements_visibles, peut_gerer,
+                           peut_suivre, profil,
                            suivi_requis)
 
 from . import grille, modeles, services
-from .forms import (ChargeForm, ClasseForm, CoursForm, EnseignantForm, EtablissementRapideForm, MatiereForm,
+from .forms import (ApparenceForm, ChargeForm, ClasseForm, CoursForm, EnseignantForm, EtablissementRapideForm, MatiereForm,
                     PointageForm, RattacherForm, ReglagesEtablissementForm, SalleForm)
-from .models import JOURS, NOMS_JOURS, Charge, Classe, Enseignant, Etablissement, Matiere, Pointage, Salle, Seance
+from .models import JOURS, NOMS_JOURS, Apparence, Charge, Classe, Enseignant, Etablissement, Matiere, Pointage, Salle, Seance
 
 AVEC_DETAILS = ("charge__classe__etablissement", "charge__matiere", "charge__enseignant", "salle")
 
@@ -46,7 +47,7 @@ def _date(texte, defaut):
 # ------------------------------------------------------------------ accueil
 @login_required
 def accueil(request):
-    if not request.user.is_superuser and not profil(request.user):
+    if not est_admin(request.user) and not profil(request.user):
         return render(request, "planning/sans_acces.html")
     etabs = etablissements_visibles(request.user).annotate(
         nb_classes=Count("classes", distinct=True), nb_enseignants=Count("enseignants", distinct=True))
@@ -67,7 +68,7 @@ DESCRIPTIONS_TYPES = {"primaire": "CP1 à CM2", "college": "6e à 3e", "lycee": 
                       "autre": "Je saisis tout moi-même"}
 
 
-@user_passes_test(lambda u: u.is_superuser)
+@admin_requis
 def etablissement_nouveau(request):
     """Création rapide : on choisit le type, Horaria propose les classes, matières et salles qui vont avec."""
     form = EtablissementRapideForm(request.POST or None, initial={"type": "lycee", "nb_salles": 10, "groupes": 1})
@@ -120,7 +121,7 @@ def _identifiants(request, etab, compte, mdp, cree=False):
     return rep
 
 
-@user_passes_test(lambda u: u.is_superuser)
+@admin_requis
 @etablissement_requis()
 def directeur_ajouter(request, etab):
     """L'administrateur ajoute un directeur (nouveau ou existant) à un établissement déjà créé."""
@@ -134,7 +135,7 @@ def directeur_ajouter(request, etab):
     return render(request, "planning/directeur_ajouter.html", {"etab": etab, "dform": dform})
 
 
-@user_passes_test(lambda u: u.is_superuser)
+@admin_requis
 @require_POST
 @etablissement_requis()
 def directeur_mot_de_passe(request, etab, pk):
@@ -147,7 +148,7 @@ def directeur_mot_de_passe(request, etab, pk):
     return _identifiants(request, etab, compte, mdp)
 
 
-@user_passes_test(lambda u: u.is_superuser)
+@admin_requis
 @require_POST
 @etablissement_requis()
 def directeur_retirer(request, etab, pk):
@@ -240,7 +241,7 @@ def etablissement(request, etab):
         "nb_matieres": etab.matieres.count(), "nb_services": Charge.objects.filter(classe__etablissement=etab).count(),
         "nb_seances": Seance.objects.filter(charge__classe__etablissement=etab).count(),
         "directeurs": (get_user_model().objects.filter(profil__role=Profil.DIRECTION, profil__etablissements=etab)
-                       .order_by("last_name") if request.user.is_superuser else None)})
+                       .order_by("last_name") if est_admin(request.user) else None)})
 
 
 @etablissement_requis(gerer=True)
@@ -297,7 +298,7 @@ def objet_supprimer(request, etab, quoi, pk):
         "consequences": services.consequences_suppression(obj)})
 
 
-@user_passes_test(lambda u: u.is_superuser)
+@admin_requis
 @etablissement_requis()
 def etablissement_supprimer(request, etab):
     """Supprimer tout un établissement : l'administrateur doit retaper son nom."""
@@ -598,3 +599,15 @@ def suivi(request, etab):
              for k in ("prevues", "passees", "faites", "absences", "non_pointees", "dues", "planifiees")}
     total["taux"] = round(total["faites"] * 100 / total["passees"]) if total["passees"] else None
     return render(request, "planning/suivi.html", {"etab": etab, "lignes": lignes, "total": total, "du": du, "au": au})
+
+
+# ------------------------------------------------------------------ apparence de l'installation
+@admin_requis
+def apparence(request):
+    """Nom, logo et couleur affichés partout (chaque école a sa propre installation)."""
+    form = ApparenceForm(request.POST or None, request.FILES or None, instance=Apparence.actuelle())
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Apparence enregistrée.")
+        return redirect("apparence")
+    return render(request, "planning/apparence.html", {"form": form})

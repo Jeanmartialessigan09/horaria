@@ -17,7 +17,7 @@ h2 { font-size: 1.05rem; margin: 0 0 12px; }
 small, .discret { color: var(--muted); }
 
 /* Barre du haut */
-.barre { background: var(--brand-dark); color: #CDE7E2; }
+.barre { background: var(--brand-dark); color: var(--barre-texte, #CDE7E2); }
 /* Deux lignes : logo, recherche et compte en haut ; menu en dessous. Rien ne déborde, « Se déconnecter » reste visible. */
 .barre .dedans { max-width: 1240px; margin: 0 auto; padding: 10px 20px 6px; display: flex; align-items: center; flex-wrap: wrap;
   gap: 6px 18px; }
@@ -25,13 +25,13 @@ small, .discret { color: var(--muted); }
 .logo svg { display: block; }
 .barre nav { display: flex; gap: 4px; order: 3; width: 100%; overflow-x: auto; }
 .recherche-globale { margin-left: auto; }
-.barre nav a { color: #CDE7E2; text-decoration: none; padding: 7px 12px; border-radius: 8px; font-weight: 500; white-space: nowrap; }
+.barre nav a { color: var(--barre-texte, #CDE7E2); text-decoration: none; padding: 7px 12px; border-radius: 8px; font-weight: 500; white-space: nowrap; }
 .barre nav a:hover, .barre nav a:focus-visible { background: rgba(255,255,255,.08); color: #fff; outline: none; }
 .barre nav a.actif { background: rgba(255,255,255,.14); color: #fff; }
 .moi { display: flex; align-items: center; gap: 12px; font-size: .88rem; flex-shrink: 0; min-width: 0; }
 .moi .btn { white-space: nowrap; }
 .moi span { max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.moi form button { background: none; border: 1px solid rgba(255,255,255,.25); color: #CDE7E2; border-radius: 8px;
+.moi form button { background: none; border: 1px solid rgba(255,255,255,.25); color: var(--barre-texte, #CDE7E2); border-radius: 8px;
   padding: 5px 10px; font: inherit; cursor: pointer; }
 .moi form button:hover { color: #fff; border-color: rgba(255,255,255,.5); }
 
@@ -257,7 +257,7 @@ legend { font-weight: 700; font-size: .88rem; margin-bottom: 8px; }
 .ligne-directeur { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 10px 0; border-top: 1px solid var(--border-subtle); }
 .ligne-directeur .actions { display: flex; gap: 6px; }
-.lien-mdp { color: #CDE7E2; font-size: .85rem; white-space: nowrap; }
+.lien-mdp { color: var(--barre-texte, #CDE7E2); font-size: .85rem; white-space: nowrap; }
 .lien-mdp:hover { color: #fff; }
 
 /* Connexion */
@@ -294,3 +294,33 @@ legend { font-weight: 700; font-size: .88rem; margin-bottom: 8px; }
 @media (prefers-reduced-motion: no-preference) {
   .btn, .barre nav a, a.bloc, .carte-lien, .type-carte, .case { transition: background .15s, box-shadow .15s, transform .15s, border-color .15s; }
 }
+
+/* Logo de l'installation (déposé par l'administrateur) */
+.logo-image { display: block; height: 34px; width: auto; max-width: 120px; object-fit: contain; background: #fff;
+  border-radius: 6px; padding: 2px 4px; }
+.logo .nom-installation { display: flex; flex-direction: column; line-height: 1.15; }
+.logo .sous-titre { font-size: .72rem; font-weight: 500; opacity: .8; }
+.page-connexion .logo-image { height: 64px; max-width: 200px; padding: 0; }
+.propulse { margin: 18px 0 0; font-size: .78rem; color: var(--muted); text-align: center; }
+
+/* Explications des colonnes du suivi */
+.legende-colonnes { margin: 0 0 16px; }
+.legende-colonnes summary { cursor: pointer; font-weight: 600; color: var(--brand); }
+.legende-colonnes dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 12px 0 0; }
+.legende-colonnes dt { font-weight: 700; }
+.legende-colonnes dd { margin: 0; }
+@media (max-width: 560px) { .legende-colonnes dl { grid-template-columns: 1fr; gap: 2px; } .legende-colonnes dd { margin-bottom: 8px; } }
+th abbr { text-decoration: none; cursor: help; border-bottom: 1px dotted currentColor; }
+
+/* Accès (comptes) */
+.ligne-compte { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px;
+  padding: 11px 0; border-bottom: 1px solid var(--border-subtle); }
+.ligne-compte:last-child { border-bottom: 0; }
+.ligne-compte .actions form { margin: 0; }
+.choix-role { display: grid; gap: 8px; margin-bottom: 15px; }
+.choix-role label { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--border); border-radius: 8px;
+  padding: 10px 12px; cursor: pointer; font-weight: 400; }
+.choix-role label:has(input:checked) { border-color: var(--brand); background: var(--brand-light); }
+.choix-role input { margin-top: 4px; }
+.apercu-couleur { display: inline-block; width: 22px; height: 22px; border-radius: 6px; vertical-align: middle;
+  border: 1px solid var(--border); }

@@ -1,6 +1,9 @@
+import base64
+
 from django import forms
 
-from .models import Charge, Classe, Enseignant, Etablissement, Matiere, Pointage, Salle
+from .models import (Apparence, Charge, Classe, Enseignant, Etablissement, Matiere, Pointage, Salle,
+                     contraste_avec_blanc)
 
 HEURE = forms.TimeInput(attrs={"type": "time", "step": 300}, format="%H:%M")
 
@@ -140,3 +143,57 @@ class CoursForm(forms.Form):
 class PointageForm(forms.Form):
     statut = forms.ChoiceField(choices=Pointage.STATUTS)
     motif = forms.CharField(max_length=200, required=False)
+
+
+LOGO_MAX = 300 * 1024
+SIGNATURES_IMAGES = [(b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg")]
+
+
+def type_image(debut):
+    """Type d'une image d'après ses premiers octets (pas d'après son nom) : PNG, JPEG ou WebP, sinon None."""
+    for signature, mime in SIGNATURES_IMAGES:
+        if debut.startswith(signature):
+            return mime
+    if debut[:4] == b"RIFF" and debut[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+class ApparenceForm(forms.ModelForm):
+    fichier_logo = forms.FileField(label="Logo", required=False,
+                                   help_text="PNG, JPEG ou WebP, 300 Ko au plus. De préférence sur fond blanc ou transparent.")
+    retirer_logo = forms.BooleanField(label="Retirer le logo actuel", required=False)
+
+    class Meta:
+        model = Apparence
+        fields = ["nom", "sous_titre", "couleur"]
+        widgets = {"couleur": forms.TextInput(attrs={"type": "color"})}
+
+    def clean_couleur(self):
+        couleur = self.cleaned_data["couleur"].upper()
+        if contraste_avec_blanc(couleur) < 4.5:
+            raise forms.ValidationError("Cette couleur est trop claire : le texte blanc des boutons ne se lirait pas. "
+                                        "Choisissez une couleur plus foncée.")
+        return couleur
+
+    def clean_fichier_logo(self):
+        f = self.cleaned_data.get("fichier_logo")
+        if not f:
+            return None
+        if f.size > LOGO_MAX:
+            raise forms.ValidationError("Image trop lourde : 300 Ko au plus.")
+        contenu = f.read(LOGO_MAX + 1)
+        mime = type_image(contenu[:16])
+        if not mime:
+            raise forms.ValidationError("Format non accepté : PNG, JPEG ou WebP seulement.")
+        return f"data:{mime};base64,{base64.b64encode(contenu).decode('ascii')}"
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        if self.cleaned_data.get("fichier_logo"):
+            obj.logo = self.cleaned_data["fichier_logo"]
+        elif self.cleaned_data.get("retirer_logo"):
+            obj.logo = ""
+        if commit:
+            obj.save()
+        return obj

@@ -3,19 +3,23 @@ from django.db import models
 
 
 class Profil(models.Model):
-    """Rôle d'un compte. Le superutilisateur est l'administrateur de la plateforme (tous les droits).
+    """Rôle d'un compte.
 
-    Il n'y a pas de compte enseignant : la direction saisit les emplois du temps, l'inspection les consulte.
+    - Administrateur : tout, dans tous les établissements (créer un établissement, donner des accès, personnaliser).
+      Le superutilisateur de Django est aussi administrateur.
+    - Direction : saisit les emplois du temps de ses établissements.
+    - Inspection : voit tout, ne modifie rien.
+    Il n'y a pas de compte enseignant.
     """
-    DIRECTION, INSPECTEUR = "direction", "inspecteur"
-    ROLES = [(DIRECTION, "Direction d'établissement"), (INSPECTEUR, "Inspection")]
+    ADMIN, DIRECTION, INSPECTEUR = "admin", "direction", "inspecteur"
+    ROLES = [(ADMIN, "Administrateur"), (DIRECTION, "Direction d'établissement"), (INSPECTEUR, "Inspection")]
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profil")
     role = models.CharField("Rôle", max_length=12, choices=ROLES)
     etablissements = models.ManyToManyField(
         "planning.Etablissement", blank=True, related_name="profils",
         help_text="Direction : établissements qu'elle gère (un même directeur peut en avoir plusieurs). "
-                  "L'inspection voit toujours tous les établissements.")
+                  "L'administrateur et l'inspection voient toujours tous les établissements.")
 
     class Meta:
         verbose_name = "profil"

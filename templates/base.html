@@ -3,19 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block titre %}Horaria{% endblock %} · Horaria</title>
-  <link rel="stylesheet" href="{% static 'horaria/horaria.css' %}?v=4">
+  <title>{% block titre %}{{ apparence.nom }}{% endblock %} · {{ apparence.nom }}</title>
+  <link rel="stylesheet" href="{% static 'horaria/horaria.css' %}?v=5">
+  <style>:root{ {{ apparence.variables_css }} }</style>
 </head>
 <body>
 {% with url=request.resolver_match.url_name %}
 <header class="barre">
   <div class="dedans">
-    <a class="logo" href="{% url 'accueil' %}">{% include "logo.svg" %} Horaria</a>
+    <a class="logo" href="{% url 'accueil' %}">{% if apparence.logo %}<img class="logo-image" src="{{ apparence.logo }}" alt="">{% else %}{% include "logo.svg" %}{% endif %}<span class="nom-installation">{{ apparence.nom }}{% if apparence.sous_titre %}<span class="sous-titre">{{ apparence.sous_titre }}</span>{% endif %}</span></a>
     <nav aria-label="Menu principal">
         <a class="{% if url == 'accueil' %}actif{% endif %}" href="{% url 'accueil' %}">Établissements</a>
         {% if je_peux_suivre %}<a class="{% if url == 'maintenant' %}actif{% endif %}" href="{% url 'maintenant' %}">Où sont-ils maintenant ?</a>
         <a class="{% if url == 'enseignants_tous' or url == 'enseignant_grille' %}actif{% endif %}" href="{% url 'enseignants_tous' %}">Enseignants</a>{% endif %}
-        {% if je_suis_admin %}<a href="{% url 'admin:index' %}">Comptes</a>{% endif %}
+        {% if je_suis_admin %}<a class="{% if url == 'acces' or url == 'acces_ajouter' or url == 'apparence' %}actif{% endif %}" href="{% url 'acces' %}">Accès</a>{% endif %}
     </nav>
     {% if je_peux_suivre %}
     <form class="recherche-globale" method="get" action="{% url 'enseignants_tous' %}" role="search">

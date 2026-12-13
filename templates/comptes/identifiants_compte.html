@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titre %}Identifiants{% endblock %}
+{% block h1 %}{% if cree %}Accès créé{% else %}Nouveau mot de passe{% endif %}{% endblock %}
+{% block contenu %}
+<section class="carte identifiants">
+  <h2>{{ compte.get_full_name|default:compte.username }} · {% if compte.profil %}{{ compte.profil.get_role_display }}{% else %}Administrateur{% endif %}</h2>
+  <p class="alerte-texte"><b>Notez ou copiez ces informations maintenant :</b> le mot de passe ne sera plus jamais affiché. Envoyez-les à la personne ; elle pourra changer son mot de passe depuis « Mot de passe », en haut de l'écran.</p>
+  <dl>
+    <dt>Adresse</dt><dd>{{ adresse }}</dd>
+    <dt>Identifiant</dt><dd><code>{{ compte.username }}</code></dd>
+    <dt>Mot de passe provisoire</dt><dd><code>{{ mdp }}</code></dd>
+  </dl>
+  <textarea id="a-copier" class="visually-hidden" readonly aria-hidden="true">{{ apparence.nom }}
+Adresse : {{ adresse }}
+Identifiant : {{ compte.username }}
+Mot de passe provisoire : {{ mdp }}
+Pensez à le changer dans « Mot de passe » après votre première connexion.</textarea>
+  <div class="actions">
+    <button class="btn principal" type="button" id="copier">📋 Copier pour l'envoyer</button>
+    <button class="btn" type="button" onclick="window.print()">🖨 Imprimer</button>
+  </div>
+</section>
+<p><a class="btn" href="{% url 'acces' %}">← Retour aux accès</a></p>
+<script>
+  document.getElementById("copier")?.addEventListener("click", async (e) => {
+    const texte = document.getElementById("a-copier").value;
+    try { await navigator.clipboard.writeText(texte); }
+    catch (err) { const t = document.getElementById("a-copier"); t.classList.remove("visually-hidden"); t.select(); document.execCommand("copy"); t.classList.add("visually-hidden"); }
+    e.target.textContent = "✓ Copié";
+  });
+</script>
+{% endblock %}

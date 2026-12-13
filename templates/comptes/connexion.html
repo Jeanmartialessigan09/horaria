@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Connexion · Horaria</title>
-  <link rel="stylesheet" href="{% static 'horaria/horaria.css' %}?v=4">
+  <title>Connexion · {{ apparence.nom }}</title>
+  <link rel="stylesheet" href="{% static 'horaria/horaria.css' %}?v=5">
+  <style>:root{ {{ apparence.variables_css }} }</style>
 </head>
 <body class="page-connexion">
   <main class="carte">
-    <div class="logo" style="color:var(--ink);margin-bottom:18px">{% include "logo.svg" %} Horaria</div>
+    <div class="logo" style="color:var(--ink);margin-bottom:18px">{% if apparence.logo %}<img class="logo-image" src="{{ apparence.logo }}" alt="">{% else %}{% include "logo.svg" %}{% endif %}<span class="nom-installation">{{ apparence.nom }}{% if apparence.sous_titre %}<span class="sous-titre">{{ apparence.sous_titre }}</span>{% endif %}</span></div>
     <h1>Connexion</h1>
     <p class="discret" style="margin:4px 0 20px">Les emplois du temps de vos établissements, à jour et consultables à tout moment.</p>
     {% if form.errors %}<p class="encadre-erreurs" role="alert">Identifiant ou mot de passe incorrect.</p>{% endif %}
@@ -18,6 +19,7 @@
       <input type="hidden" name="next" value="{{ next }}">
       <button class="btn principal" type="submit" style="width:100%;justify-content:center;padding:10px">Se connecter</button>
     </form>
+    {% if apparence.est_personnalisee %}<p class="propulse">Logiciel Horaria</p>{% endif %}
   </main>
 </body>
 </html>

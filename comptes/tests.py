@@ -56,7 +56,8 @@ class Acces(BaseTest):
 
     def test_plus_de_role_enseignant(self):
         from comptes.models import Profil
-        self.assertEqual([r for r, _ in Profil.ROLES], ["direction", "inspecteur"])
+        # Changé exprès le 13/12/2026 : rôle « Administrateur » ajouté.
+        self.assertEqual([r for r, _ in Profil.ROLES], ["admin", "direction", "inspecteur"])
         self.assertFalse(hasattr(Profil, "enseignant"))
 
     def test_inspection_voit_tous_les_etablissements_meme_nouveaux(self):

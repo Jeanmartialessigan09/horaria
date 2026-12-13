@@ -22,8 +22,11 @@ L'idée vient d'un enseignant : un inspecteur se déplace parfois pour rien parc
 - **« Où sont-ils maintenant ? »** : tous les cours en cours, avec le pointage, et une recherche d'enseignant (cours actuel ou prochain cours de la journée). On peut aussi choisir un autre moment.
 - **Appel du jour** : la direction pointe chaque séance (fait, enseignant absent, annulé) avec un motif.
 - **Suivi des heures** sur une période : heures dues, placées, prévues, faites, taux de réalisation, absences et séances non pointées, pour chaque classe, matière et enseignant.
-- **Rôles** : administrateur (crée les établissements et leurs directeurs), direction d'établissement (saisit et gère l'emploi du temps de son ou ses établissements), inspection (voit tous les établissements, même ceux créés après elle, sans rien modifier). Pas de compte enseignant : les enseignants n'ont rien à saisir.
+- **Explication des colonnes du suivi** : chaque titre (dues, placées, prévues, faites, taux…) a une infobulle, et un encadré « Que veulent dire ces colonnes ? » les définit avec un exemple.
+- **Rôles** : administrateur (crée les établissements et leurs directeurs ; une école peut n'avoir qu'un seul compte administrateur, par exemple celui de l'inspecteur), direction d'établissement (saisit et gère l'emploi du temps de son ou ses établissements), inspection (voit tous les établissements, même ceux créés après elle, sans rien modifier). Pas de compte enseignant : les enseignants n'ont rien à saisir.
 - **Un directeur créé avec chaque établissement** : identifiant fabriqué à partir du nom et mot de passe provisoire affiché une seule fois (jamais mis dans un message ou un cookie, page non gardée en cache), ou choix d'un directeur existant, qui gère alors plusieurs établissements avec le même compte. L'administrateur peut ajouter, retirer ou redonner un mot de passe à un directeur ; chacun peut changer son mot de passe.
+- **Page « Accès »** : l'administrateur donne un accès à une autre personne en choisissant son rôle (administrateur, inspection en lecture seule, ou direction des établissements cochés), lui redonne un mot de passe ou coupe son accès (jamais le sien ni celui du dernier administrateur).
+- **Aux couleurs de chaque école** : nom, sous-titre, logo (PNG, JPEG ou WebP vérifiés par leur contenu) et couleur principale se règlent dans « Nom, logo et couleur » ; une couleur trop claire pour du texte blanc est refusée. Le même code sert à toutes les écoles : rien de propre à un client n'est écrit dans le programme.
 
 | Où sont-ils maintenant ? | Enseignant dans deux établissements |
 |---|---|
@@ -56,7 +59,7 @@ Une direction ne voit que son établissement. Quand elle consulte l'emploi du te
 
 ## Tests
 
-112 tests automatiques couvrent la saisie simple des cours depuis la semaine d'un enseignant, la création rapide avec son directeur (nouveau ou existant, identifiant déjà pris, mot de passe affiché une seule fois), la visibilité de l'inspection, la création rapide selon le type d'établissement, les propositions de recherche (accents, visibilité par établissement), la semaine complète d'un enseignant, les conflits (même enseignant dans un autre établissement, classe, salle, séances qui se touchent, modification d'une séance), les créneaux, les droits de chaque rôle, le pointage (mauvais jour, date future, historique gardé), le calcul des heures, la page « maintenant » et la commande de démonstration.
+133 tests automatiques couvrent les rôles et la page « Accès », l'apparence (couleur trop claire, faux logo, logo trop lourd), le chargement d'une école depuis un fichier, la saisie simple des cours depuis la semaine d'un enseignant, la création rapide avec son directeur (nouveau ou existant, identifiant déjà pris, mot de passe affiché une seule fois), la visibilité de l'inspection, la création rapide selon le type d'établissement, les propositions de recherche (accents, visibilité par établissement), la semaine complète d'un enseignant, les conflits (même enseignant dans un autre établissement, classe, salle, séances qui se touchent, modification d'une séance), les créneaux, les droits de chaque rôle, le pointage (mauvais jour, date future, historique gardé), le calcul des heures, la page « maintenant » et la commande de démonstration.
 
 ```bash
 python manage.py test
@@ -77,6 +80,19 @@ python manage.py runserver
 Sous Windows, une fois l'installation faite, un double-clic suffit : `lancer-demo.bat` prépare la démonstration si besoin et ouvre le navigateur ; `montrer-sur-telephone.bat` affiche une adresse à ouvrir depuis un téléphone connecté au même Wi-Fi.
 
 La commande `donnees_demo` crée un lycée et un institut de BTS qui partagent des enseignants, place automatiquement tout l'emploi du temps en passant par les mêmes contrôles que la saisie à la main, puis ajoute quatre semaines de pointages. Elle crée les comptes `demo-admin`, `demo-direction` (lycée), `demo-direction-bts` (institut) et `demo-inspecteur` ; leur mot de passe est lu dans `HORARIA_DEMO_MDP` ou tiré au hasard et affiché une seule fois. Elle refuse de tourner sur une base qui contient déjà des données.
+
+## Installer Horaria pour une école
+
+La structure d'une école (nom, couleur, logo, établissements, salles, classes, matières et heures par filière, compte administrateur) se décrit dans un fichier JSON gardé **chez le client**, hors de ce dépôt (modèle : `docs/exemple-structure.json`), puis se charge sur une base vide :
+
+```bash
+set SQLITE_PATH=C:\chemin\vers\ecole.sqlite3
+python manage.py migrate
+python manage.py charger_structure chemin\vers\ecole.json             # structure seule, prête à remplir
+python manage.py charger_structure chemin\vers\ecole.json --exemple   # + enseignants et emplois du temps inventés
+```
+
+Le mot de passe provisoire de l'administrateur n'est jamais affiché : il est écrit dans `ACCES.txt`, à côté du fichier JSON (ou lu dans `HORARIA_ADMIN_MDP`). Avec `--exemple`, les enseignants sont inventés (numéros `07 00 …` fictifs) et partagés entre les établissements, et chaque cours est placé avec les mêmes contrôles que la saisie à la main.
 
 ## Méthode de travail
 

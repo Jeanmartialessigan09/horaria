@@ -27,7 +27,7 @@
       <div class="champ"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<p class="erreur">{{ e }}</p>{% endfor %}</div>
       {% endif %}{% endfor %}
     </div>
-    <p class="discret" style="font-size:.85rem">Horaria refuse le cours si l'enseignant a déjà cours au même moment (même dans un autre établissement), si la classe a déjà cours, ou si la salle est occupée.</p>
+    <p class="discret" style="font-size:.85rem">Le logiciel refuse le cours si l'enseignant a déjà cours au même moment (même dans un autre établissement), si la classe a déjà cours, ou si la salle est occupée.</p>
     <div class="actions">
       <button class="btn principal" type="submit">{% if seance %}Enregistrer les changements{% else %}Ajouter ce cours{% endif %}</button>
       <a class="btn" href="{{ retour }}">Annuler</a>

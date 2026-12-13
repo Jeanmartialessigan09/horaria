@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titre %}Donner un accès{% endblock %}
+{% block surtitre %}<div class="surtitre"><a href="{% url 'acces' %}">← Accès</a></div>{% endblock %}
+{% block h1 %}Donner un accès{% endblock %}
+{% block contenu %}
+<form method="post" class="carte" style="max-width:640px">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="encadre-erreurs">{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+  <div class="ligne-champs">
+    <div class="champ"><label for="{{ form.prenoms.id_for_label }}">{{ form.prenoms.label }}</label>{{ form.prenoms }}{% for e in form.prenoms.errors %}<div class="erreur">{{ e }}</div>{% endfor %}</div>
+    <div class="champ"><label for="{{ form.nom.id_for_label }}">{{ form.nom.label }}</label>{{ form.nom }}{% for e in form.nom.errors %}<div class="erreur">{{ e }}</div>{% endfor %}</div>
+  </div>
+  <div class="champ"><label for="{{ form.identifiant.id_for_label }}">{{ form.identifiant.label }} <span class="discret">(facultatif)</span></label>{{ form.identifiant }}
+    <div class="aide">{{ form.identifiant.help_text }}</div>{% for e in form.identifiant.errors %}<div class="erreur">{{ e }}</div>{% endfor %}</div>
+  <fieldset style="border:0;padding:0;margin:0">
+    <legend style="font-weight:600;font-size:.88rem;margin-bottom:6px">Rôle</legend>
+    <div class="choix-role">
+      {% for r in form.role %}<label>{{ r.tag }}<span><b>{{ r.choice_label }}</b><br><span class="discret">{% for code, texte in descriptions.items %}{% if code == r.data.value %}{{ texte }}{% endif %}{% endfor %}</span></span></label>{% endfor %}
+    </div>
+  </fieldset>
+  <fieldset class="champ" style="border:0;padding:0" id="bloc-etablissements">
+    <legend style="font-weight:600;font-size:.88rem;margin-bottom:6px">{{ form.etablissements.label }} <span class="discret">(direction seulement)</span></legend>
+    <div class="cases">{% for c in form.etablissements %}<label class="case">{{ c.tag }} {{ c.choice_label }}</label>{% endfor %}</div>
+    {% for e in form.etablissements.errors %}<div class="erreur">{{ e }}</div>{% endfor %}
+  </fieldset>
+  <p class="aide">Un mot de passe provisoire est fabriqué et affiché une seule fois, juste après. La personne pourra le changer depuis « Mot de passe ».</p>
+  <div class="actions"><button class="btn principal" type="submit">Créer l'accès</button><a class="btn" href="{% url 'acces' %}">Annuler</a></div>
+</form>
+<script>
+  (() => {
+    const bloc = document.getElementById("bloc-etablissements");
+    const maj = () => { bloc.hidden = (document.querySelector("input[name=role]:checked") || {}).value !== "direction"; };
+    document.querySelectorAll("input[name=role]").forEach((r) => r.addEventListener("change", maj));
+    maj();
+  })();
+</script>
+{% endblock %}

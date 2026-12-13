@@ -15,9 +15,11 @@ if "%IP%"=="" (
 )
 set DEBUG=True
 set ALLOWED_HOSTS=%IP%,localhost,127.0.0.1
-if not exist db.sqlite3 (
+set NOUVELLE=0
+if not exist db.sqlite3 set NOUVELLE=1
+venv\Scripts\python.exe manage.py migrate --noinput >nul
+if %NOUVELLE%==1 (
   echo Préparation de la démonstration, une minute...
-  venv\Scripts\python.exe manage.py migrate --noinput >nul
   venv\Scripts\python.exe manage.py donnees_demo
 )
 echo.

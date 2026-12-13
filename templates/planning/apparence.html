@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titre %}Nom, logo et couleur{% endblock %}
+{% block surtitre %}<div class="surtitre"><a href="{% url 'acces' %}">← Accès</a></div>{% endblock %}
+{% block h1 %}Nom, logo et couleur{% endblock %}
+{% block contenu %}
+<form method="post" enctype="multipart/form-data" class="carte" style="max-width:640px">{% csrf_token %}
+  <p class="discret" style="margin-top:0">Ce que tout le monde voit en haut de chaque page et sur la page de connexion.</p>
+  {% for champ in form %}{% if champ.name != "retirer_logo" %}
+  <div class="champ"><label for="{{ champ.id_for_label }}">{{ champ.label }}</label>{{ champ }}
+    {% if champ.name == "fichier_logo" and apparence.logo %}<div style="margin-top:8px;display:flex;align-items:center;gap:12px">
+      <img class="logo-image" src="{{ apparence.logo }}" alt="Logo actuel" style="height:48px">
+      <label class="case" style="font-weight:400">{{ form.retirer_logo }} {{ form.retirer_logo.label }}</label></div>{% endif %}
+    {% if champ.help_text %}<div class="aide">{{ champ.help_text }}</div>{% endif %}
+    {% for e in champ.errors %}<div class="erreur">{{ e }}</div>{% endfor %}</div>
+  {% endif %}{% endfor %}
+  <div class="actions"><button class="btn principal" type="submit">Enregistrer</button><a class="btn" href="{% url 'accueil' %}">Annuler</a></div>
+</form>
+{% endblock %}

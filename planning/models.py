@@ -1,9 +1,10 @@
+import re
 from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 
 JOURS = [(1, "Lundi"), (2, "Mardi"), (3, "Mercredi"), (4, "Jeudi"), (5, "Vendredi"), (6, "Samedi")]
@@ -209,3 +210,61 @@ def lundi_de(jour):
 
 def combiner(jour, heure, tz):
     return datetime.combine(jour, heure, tzinfo=tz)
+
+
+def _rgb(hexa):
+    hexa = hexa.lstrip("#")
+    return tuple(int(hexa[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def melange(hexa, autre, part):
+    """Mélange deux couleurs : part = 0 → la première, part = 1 → la seconde."""
+    a, b = _rgb(hexa), _rgb(autre)
+    return "#" + "".join(f"{round(x + (y - x) * part):02X}" for x, y in zip(a, b))
+
+
+def contraste_avec_blanc(hexa):
+    """Rapport de contraste (WCAG) entre la couleur et du texte blanc : 4,5 ou plus se lit bien."""
+    def canal(c):
+        c /= 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (canal(c) for c in _rgb(hexa))
+    return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05)
+
+
+class Apparence(models.Model):
+    """Nom, logo et couleur de CETTE installation (une seule fiche). Chaque client a sa propre installation :
+    rien de propre à un client n'est écrit dans le code."""
+    COULEUR_DEFAUT = "#0F766E"
+    nom = models.CharField("Nom affiché", max_length=60, default="Horaria",
+                           help_text="En haut de chaque page et sur la page de connexion.")
+    sous_titre = models.CharField("Sous-titre", max_length=120, blank=True,
+                                  help_text="Facultatif, par ex. le nom du groupe scolaire.")
+    couleur = models.CharField("Couleur principale", max_length=7, default=COULEUR_DEFAUT,
+                               validators=[RegexValidator(r"^#[0-9A-Fa-f]{6}$", "Couleur au format #RRVVBB.")])
+    logo = models.TextField(blank=True, editable=False)  # image PNG, JPEG ou WebP vérifiée, en « data: » (≤ 300 Ko)
+
+    class Meta:
+        verbose_name = "apparence"
+
+    def __str__(self):
+        return self.nom
+
+    @classmethod
+    def actuelle(cls):
+        """La fiche enregistrée, ou les réglages d'origine (sans rien écrire en base)."""
+        return cls.objects.filter(pk=1).first() or cls(pk=1)
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @property
+    def est_personnalisee(self):
+        return self.nom != "Horaria"
+
+    @property
+    def variables_css(self):
+        c = self.couleur.upper() if re.fullmatch(r"#[0-9A-Fa-f]{6}", self.couleur or "") else self.COULEUR_DEFAUT
+        return (f"--brand:{c};--brand-hover:{melange(c, '#000000', .18)};--brand-dark:{melange(c, '#000000', .55)};"
+                f"--brand-light:{melange(c, '#FFFFFF', .9)};--barre-texte:{melange(c, '#FFFFFF', .82)}")

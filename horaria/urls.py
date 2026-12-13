@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path, re_path
 
+from comptes import gestion_acces as acces
 from planning import views as v
 
 E = "e/<slug:code>/"
@@ -15,6 +16,11 @@ urlpatterns = [
         template_name="comptes/mot_de_passe.html", success_url="/mot-de-passe/fait/"), name="mot_de_passe"),
     path("mot-de-passe/fait/", auth_views.PasswordChangeDoneView.as_view(
         template_name="comptes/mot_de_passe_fait.html"), name="mot_de_passe_fait"),
+    path("acces/", acces.acces, name="acces"),
+    path("acces/ajouter/", acces.acces_ajouter, name="acces_ajouter"),
+    path("acces/<int:pk>/mot-de-passe/", acces.acces_mot_de_passe, name="acces_mot_de_passe"),
+    path("acces/<int:pk>/activer/", acces.acces_activer, name="acces_activer"),
+    path("apparence/", v.apparence, name="apparence"),
     path("maintenant/", v.maintenant, name="maintenant"),
     path("etablissements/nouveau/", v.etablissement_nouveau, name="etablissement_nouveau"),
     path("enseignants/", v.enseignants_tous, name="enseignants_tous"),
