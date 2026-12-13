@@ -1,5 +1,5 @@
 // Propositions pendant la frappe : tout champ avec data-suggestions="<adresse>" propose des enseignants et des
-// classes dès la première lettre. Flèches haut/bas pour choisir, Entrée pour ouvrir, Échap pour fermer.
+// classes dès la première lettre. Clic (ou toucher) sur une proposition, ou flèches haut/bas puis Entrée ; Échap pour fermer.
 (function () {
   document.querySelectorAll("input[data-suggestions]").forEach((champ, numero) => {
     const adresse = champ.dataset.suggestions;
@@ -79,7 +79,24 @@
       else if (e.key === "Enter" && choisi >= 0) { e.preventDefault(); window.location = items[choisi].querySelector("a").href; }
       else if (e.key === "Escape") { fermer(); }
     });
-    champ.addEventListener("blur", () => setTimeout(fermer, 150));
+    // Clic sur une proposition : quelle que soit la durée de l'appui (souris, pavé tactile, doigt), la liste reste
+    // ouverte et la page s'ouvre. Sans cela, la liste se fermait 150 ms après que le champ perdait le focus, et un
+    // appui un peu long tombait dans le vide.
+    let appui = null;
+    boite.addEventListener("pointerdown", (e) => {
+      const lien = e.target.closest("a");
+      if (!lien || e.button !== 0) return;
+      appui = lien;
+      e.preventDefault();  // le champ garde le focus : la liste ne se ferme pas pendant l'appui
+    });
+    boite.addEventListener("mousedown", (e) => { if (e.target.closest("a")) e.preventDefault(); });
+    boite.addEventListener("pointerup", (e) => {
+      const lien = e.target.closest("a");
+      if (lien && lien === appui) window.location = lien.href;
+      appui = null;
+    });
+    boite.addEventListener("pointercancel", () => { appui = null; });
+    champ.addEventListener("blur", () => setTimeout(() => { if (!appui) fermer(); }, 150));
     champ.addEventListener("focus", () => { if (champ.value.trim() && boite.children.length) { boite.hidden = false; } });
   });
 })();
